@@ -1,0 +1,2617 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#ec4899" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="GTA+57 - Mundo abierto urbano estilo GTA 6 ambientado en 10 regiones de Colombia." />
+  <title>GTA+57 · Colombia Mundo Abierto 3D</title>
+
+  <!-- Enlace PWA listo para GitHub Pages / Netlify -->
+  <link rel="manifest" href="./manifest.json" />
+
+  <!-- Tailwind CSS & Three.js -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Montserrat:ital,wght@0,900;1,900&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      font-family: 'Inter', sans-serif;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070312;
+      touch-action: none;
+    }
+    canvas#threeCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .gta-logo {
+      font-family: 'Montserrat', sans-serif;
+      font-style: italic;
+      background: linear-gradient(135deg, #fde047 0%, #fb7185 45%, #c084fc 75%, #22d3ee 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 6px 26px rgba(236, 72, 153, 0.65));
+    }
+    .vice-bg {
+      background:
+        radial-gradient(circle at 20% 25%, rgba(236, 72, 153, 0.36), transparent 48%),
+        radial-gradient(circle at 82% 20%, rgba(34, 211, 238, 0.34), transparent 45%),
+        radial-gradient(circle at 50% 85%, rgba(250, 204, 21, 0.25), transparent 52%),
+        linear-gradient(160deg, rgba(9, 3, 20, 0.86) 0%, rgba(26, 9, 45, 0.82) 48%, rgba(12, 25, 44, 0.88) 100%);
+    }
+    @keyframes sirenFrame {
+      0%, 100% { box-shadow: inset 0 0 38px rgba(244, 63, 94, 0.65); border-color: rgba(244, 63, 94, 0.9); }
+      50% { box-shadow: inset 0 0 38px rgba(34, 211, 238, 0.65); border-color: rgba(34, 211, 238, 0.9); }
+    }
+    .wanted-frame {
+      border: 4px solid transparent;
+      animation: sirenFrame 0.65s infinite;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    .float-slow { animation: floatSlow 2.6s ease-in-out infinite; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="text-white relative">
+
+  <!-- LIENZO 3D PRINCIPAL -->
+  <canvas id="threeCanvas"></canvas>
+
+  <!-- MARCO DE ALERTA POLICIAL -->
+  <div id="wantedFrame" class="fixed inset-0 pointer-events-none z-10 hidden wanted-frame"></div>
+
+  <!-- ======================================================================= -->
+  <!-- PANTALLA DE INICIO ESTILO GTA 6 (GTA+57)                                -->
+  <!-- ======================================================================= -->
+  <div id="startScreen" class="fixed inset-0 z-50 vice-bg backdrop-blur-sm flex flex-col items-center justify-between p-4 sm:p-8 overflow-y-auto">
+    <div class="w-full max-w-lg flex items-center justify-between text-[11px] font-extrabold tracking-widest uppercase text-pink-200/90">
+      <span>COLOMBIA · EDICIÓN 2026</span>
+      <span class="px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-200">3D OPEN WORLD PWA</span>
+    </div>
+
+    <!-- Logo Central -->
+    <div class="text-center my-2 float-slow">
+      <div class="inline-block px-3 py-1 rounded-full bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[10px] font-black tracking-widest uppercase mb-2">
+        🌴 Vice-Andino · 10 Regiones · Calle & Imperio
+      </div>
+      <h1 class="gta-logo text-6xl sm:text-7xl font-black tracking-tighter leading-none px-2">
+        GTA+57
+      </h1>
+      <p class="text-xs sm:text-sm text-pink-100/95 font-semibold mt-2 max-w-md mx-auto">
+        Acaricia perros, tómate un tinto en el centro, atraca bancos, lava activos, invierte, exporta a Europa y enfrenta el poder en toda Colombia.
+      </p>
+    </div>
+
+    <!-- Selector de Personaje -->
+    <div class="w-full max-w-lg bg-slate-950/85 border border-pink-500/40 rounded-3xl p-4 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-black uppercase tracking-wider text-amber-300">👤 Elige tu Protagonista</span>
+        <span id="saveStatusBadge" class="text-[10px] font-bold text-cyan-300">Nueva Historia</span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2" id="charSelectorGrid">
+        <button onclick="selectCharacter('mateo')" id="char_mateo" class="char-card p-2.5 rounded-2xl bg-gradient-to-b from-pink-600/35 to-slate-900 border-2 border-amber-300 text-left transition active:scale-95">
+          <div class="text-2xl mb-1">🧢</div>
+          <div class="text-xs font-black text-white">Mateo "El Paisa"</div>
+          <div class="text-[10px] text-amber-200">+10% Respeto Calle</div>
+        </button>
+
+        <button onclick="selectCharacter('valeria')" id="char_valeria" class="char-card p-2.5 rounded-2xl bg-slate-900/90 border border-slate-700 text-left transition active:scale-95">
+          <div class="text-2xl mb-1">🕶️</div>
+          <div class="text-xs font-black text-white">Valeria "La Rola"</div>
+          <div class="text-[10px] text-cyan-200">+12% Perfil Legal</div>
+        </button>
+
+        <button onclick="selectCharacter('brayner')" id="char_brayner" class="char-card p-2.5 rounded-2xl bg-slate-900/90 border border-slate-700 text-left transition active:scale-95">
+          <div class="text-2xl mb-1">🌴</div>
+          <div class="text-xs font-black text-white">Brayner "Costeño"</div>
+          <div class="text-[10px] text-pink-200">Escudo Puerto Caribe</div>
+        </button>
+      </div>
+
+      <!-- Botones de Inicio -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+        <button onclick="startGame(false)" class="py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400 text-slate-950 font-black text-sm tracking-wide shadow-xl active:scale-95 transition">
+          ▶ JUGAR NUEVA PARTIDA
+        </button>
+        <button id="btnContinueSave" onclick="startGame(true)" class="py-3.5 px-4 rounded-2xl bg-slate-800/95 border border-cyan-400/50 text-cyan-200 font-black text-sm tracking-wide shadow-xl active:scale-95 transition hidden">
+          💾 CONTINUAR GUARDADO
+        </button>
+      </div>
+    </div>
+
+    <div class="text-[10px] text-slate-300/80 text-center">
+      Controles táctiles móviles (Joystick + Botón Contextual) y PC (WASD / Flechas + Espacio + Shift)
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- HUD SUPERIOR ESTILO GTA 6                                               -->
+  <!-- ======================================================================= -->
+  <header id="gameHudTop" class="fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-3.5 flex items-start justify-between gap-2 pointer-events-none hidden">
+    <!-- Izquierda: Ciudad, Viaje Rápido y Misión Activa -->
+    <div class="flex flex-col items-start gap-1.5 pointer-events-auto max-w-[52vw] sm:max-w-xs">
+      <button onclick="openPhoneTab('viajes')" class="bg-slate-950/85 backdrop-blur-md border border-pink-500/45 rounded-2xl px-3 py-1.5 shadow-xl flex items-center gap-2 active:scale-95">
+        <span id="hudCityLabel" class="text-xs sm:text-sm font-black text-amber-300 truncate">📍 Medellín</span>
+        <span class="text-[10px] font-extrabold bg-pink-500/25 text-pink-200 px-2 py-0.5 rounded-lg">Viajar ▾</span>
+      </button>
+
+      <!-- Tarjeta Misión Actual -->
+      <div onclick="openPhoneTab('viajes')" class="bg-slate-950/80 backdrop-blur-md border border-cyan-400/35 rounded-2xl px-3 py-1.5 shadow-lg cursor-pointer active:scale-95 w-full">
+        <div class="flex items-center justify-between text-[9px] font-black uppercase tracking-wider text-cyan-300">
+          <span>🎯 Misión Activa</span>
+          <span id="hudMissionStars" class="text-amber-300">★☆☆</span>
+        </div>
+        <div id="hudMissionTitle" class="text-[11px] font-bold text-white truncate mt-0.5">Tinto y rumor en el centro</div>
+      </div>
+
+      <!-- Badges Arma, Carga y Lavado -->
+      <div class="flex flex-wrap items-center gap-1">
+        <span id="hudWeaponBadge" class="bg-slate-950/85 border border-slate-700 px-2 py-0.5 rounded-xl text-[10px] font-extrabold text-slate-200">👊 Puños</span>
+        <span id="hudCargoBadge" class="hidden bg-amber-950/90 border border-amber-400/60 px-2 py-0.5 rounded-xl text-[10px] font-black text-amber-300">📦 0 kg</span>
+        <span id="hudLaunderBadge" class="hidden bg-purple-950/90 border border-purple-400/60 px-2 py-0.5 rounded-xl text-[10px] font-black text-purple-200">🧺 +$0/4s</span>
+      </div>
+    </div>
+
+    <!-- Derecha: Reloj 24h, Clima, Dinero Limpio/Sucio COP, Barras y Estrellas -->
+    <div class="bg-slate-950/85 backdrop-blur-md border border-slate-700/80 rounded-2xl p-2 sm:p-2.5 shadow-2xl pointer-events-auto w-[46vw] max-w-[245px] space-y-1.5">
+      <!-- Reloj 24h, Clima y Botones Rápidos -->
+      <div class="flex items-center justify-between gap-1 border-b border-slate-800 pb-1">
+        <div class="text-[10px] font-black text-amber-300 truncate">
+          <span id="hudClock">18:15</span> · <span id="hudWeather" class="text-cyan-300">Atardecer</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <button onclick="toggleRainWeather()" title="Clima Lluvia/Despejado" class="w-6 h-6 rounded-lg bg-slate-800 text-[11px] flex items-center justify-center active:scale-90">🌦️</button>
+          <button onclick="rotateCameraAngle()" title="Rotar Cámara 3D" class="w-6 h-6 rounded-lg bg-slate-800 text-[11px] flex items-center justify-center active:scale-90">🎥</button>
+          <button id="audioBtn" onclick="toggleAudio()" title="Sonido" class="w-6 h-6 rounded-lg bg-slate-800 text-[11px] flex items-center justify-center active:scale-90">🔊</button>
+        </div>
+      </div>
+
+      <!-- Estrellas de Búsqueda -->
+      <div class="flex items-center justify-between">
+        <div id="wantedStars" class="flex items-center gap-0.5">
+          <span class="star text-xs sm:text-sm text-slate-600">★</span>
+          <span class="star text-xs sm:text-sm text-slate-600">★</span>
+          <span class="star text-xs sm:text-sm text-slate-600">★</span>
+          <span class="star text-xs sm:text-sm text-slate-600">★</span>
+          <span class="star text-xs sm:text-sm text-slate-600">★</span>
+        </div>
+        <span class="text-[9px] font-black tracking-widest text-pink-400 italic">GTA+57</span>
+      </div>
+
+      <!-- Dinero Limpio (Banco COP) y Sucio (Efectivo COP) -->
+      <div class="space-y-0.5 text-right">
+        <div class="flex items-center justify-between text-[10px] sm:text-[11px] font-black text-emerald-400">
+          <span class="text-[9px] uppercase text-emerald-300/80">🏦 Banco</span>
+          <span id="hudCleanMoney">$3,500,000 COP</span>
+        </div>
+        <div class="flex items-center justify-between text-[10px] sm:text-[11px] font-black text-amber-400">
+          <span class="text-[9px] uppercase text-amber-300/80">💵 Sucio</span>
+          <span id="hudDirtyMoney">$400,000 COP</span>
+        </div>
+      </div>
+
+      <!-- 4 Barras: Salud, Blindaje, Respeto Calle, Perfil Legal -->
+      <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+        <div>
+          <div class="flex justify-between text-[8px] font-extrabold text-rose-300">
+            <span>❤️ Salud</span><span id="hudHealthVal">100</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="hudHealthBar" class="h-full bg-rose-500 transition-all" style="width:100%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[8px] font-extrabold text-cyan-300">
+            <span>🛡️ Blindaje</span><span id="hudArmorVal">25</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="hudArmorBar" class="h-full bg-cyan-400 transition-all" style="width:25%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[8px] font-extrabold text-fuchsia-300">
+            <span>🔥 Calle</span><span id="hudStreetVal">45%</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="hudStreetBar" class="h-full bg-fuchsia-500 transition-all" style="width:45%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[8px] font-extrabold text-sky-300">
+            <span>⚖️ Legal</span><span id="hudLegalVal">65%</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="hudLegalBar" class="h-full bg-sky-400 transition-all" style="width:65%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENEDOR DE NOTIFICACIONES / RUMORES -->
+  <div id="toastStack" class="fixed top-44 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-md pointer-events-none flex flex-col items-center gap-1.5"></div>
+
+  <!-- MODAL INTERACTIVO DE CALLE / LOCALES / ATRACO -->
+  <div id="streetModal" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border-2 border-pink-500/45 rounded-3xl p-5 w-full max-w-sm shadow-2xl space-y-3">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span id="streetModalBadge" class="text-[10px] font-black uppercase px-2 py-0.5 rounded-lg bg-pink-500/20 text-pink-300">GTA+57</span>
+          <h3 id="streetModalTitle" class="text-lg font-black text-white mt-1">Título</h3>
+        </div>
+        <button onclick="closeStreetModal()" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 font-black flex items-center justify-center active:scale-90">✕</button>
+      </div>
+      <p id="streetModalDesc" class="text-xs text-slate-300 leading-relaxed"></p>
+      <div id="streetModalBody" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- HUD INFERIOR: RADAR CIRCULAR GTA + JOYSTICK + BOTONES CONTEXTUALES      -->
+  <!-- ======================================================================= -->
+  <div id="gameHudBottom" class="fixed bottom-0 left-0 right-0 z-20 p-3 sm:p-5 flex items-end justify-between pointer-events-none hidden">
+    <!-- Izquierda: Radar Circular Estilo GTA + Joystick Virtual -->
+    <div class="flex flex-col items-start gap-2.5 pointer-events-auto">
+      <!-- Radar Circular Rotatorio -->
+      <div class="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full p-1 bg-gradient-to-tr from-pink-500 via-amber-400 to-cyan-400 shadow-2xl">
+        <canvas id="radarCanvas" width="112" height="112" class="w-full h-full rounded-full bg-slate-950 block"></canvas>
+        <div class="absolute -top-1.5 left-1/2 -translate-x-1/2 bg-slate-950 border border-cyan-400/60 px-1.5 rounded text-[8px] font-black text-cyan-300">N</div>
+      </div>
+
+      <!-- Joystick Táctil -->
+      <div id="joystickBase" class="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-slate-950/65 border-2 border-pink-400/40 backdrop-blur-sm relative flex items-center justify-center touch-none shadow-xl">
+        <div class="w-3 h-3 rounded-full bg-pink-300/35"></div>
+        <div id="joystickStick" class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-amber-300 via-pink-400 to-cyan-300 shadow-xl border-2 border-white absolute pointer-events-none"></div>
+      </div>
+    </div>
+
+    <!-- Derecha: Botones Contextuales Inteligentes + Acciones Principales -->
+    <div class="flex flex-col items-end gap-2 pointer-events-auto">
+      <!-- Acciones Contextuales según Cercanía -->
+      <div id="contextButtons" class="flex flex-col items-end gap-1.5"></div>
+
+      <!-- Fila Principal: Atacar + Correr + Celular +57 -->
+      <div class="flex items-center gap-2">
+        <button id="btnAttack" onclick="playerAttack()"
+          class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-rose-600/90 border-2 border-rose-300/80 flex flex-col items-center justify-center shadow-xl active:scale-90 transition">
+          <span id="attackIcon" class="text-xl">👊</span>
+          <span class="text-[9px] font-black text-white">ATACAR</span>
+        </button>
+
+        <button id="btnSprint"
+          onpointerdown="setSprinting(true)"
+          onpointerup="setSprinting(false)"
+          onpointerleave="setSprinting(false)"
+          class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-900/90 border-2 border-cyan-400/70 flex flex-col items-center justify-center shadow-xl active:scale-90 transition">
+          <span class="text-xl">⚡</span>
+          <span id="sprintText" class="text-[9px] font-black text-cyan-300">CORRER</span>
+        </button>
+
+        <button onclick="openPhoneTab()"
+          class="w-16 h-16 sm:w-18 sm:h-18 rounded-3xl bg-gradient-to-br from-amber-400 via-pink-600 to-indigo-600 border-2 border-white/80 flex flex-col items-center justify-center shadow-2xl active:scale-90 transition relative">
+          <span id="phoneAlertDot" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 border-2 border-white animate-ping"></span>
+          <span class="text-2xl">📱</span>
+          <span class="text-[9px] font-black tracking-wide text-white">CEL +57</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- SMARTPHONE VIRTUAL: "CELULAR +57" (5 APPS + VIAJES/MISIONES)            -->
+  <!-- ======================================================================= -->
+  <div id="phoneModal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md hidden items-center justify-center p-2 sm:p-4">
+    <div class="bg-slate-900 border-4 border-pink-500/45 rounded-[2rem] w-full max-w-md h-[90vh] max-h-[740px] flex flex-col overflow-hidden shadow-2xl">
+      <!-- Barra Estado Teléfono -->
+      <div class="bg-slate-950 px-5 py-2 flex items-center justify-between text-[11px] font-bold text-pink-200/80 border-b border-slate-800">
+        <span id="phoneCarrier">CELULAR +57 · MEDELLÍN</span>
+        <div class="w-14 h-3 bg-slate-900 rounded-full border border-slate-800"></div>
+        <span id="phoneTimeText">18:15</span>
+      </div>
+
+      <!-- Cabecera App Activa -->
+      <div class="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 id="phoneTitle" class="text-base font-black text-white">🏦 Banco & Lavado</h2>
+          <p class="text-[11px] text-slate-400">
+            Banco: <span id="phoneCleanVal" class="text-emerald-400 font-bold">$3,500,000</span> ·
+            Sucio: <span id="phoneDirtyVal" class="text-amber-400 font-bold">$400,000</span>
+          </p>
+        </div>
+        <button onclick="closePhone()" class="w-9 h-9 rounded-full bg-rose-500/20 border border-rose-500/50 text-rose-300 font-black flex items-center justify-center active:scale-90">✕</button>
+      </div>
+
+      <!-- Cuerpo de Apps -->
+      <div id="phoneContent" class="flex-1 overflow-y-auto no-scrollbar p-3.5 space-y-3"></div>
+
+      <!-- Dock de Navegación (5 Apps Core + Mapa/Misiones) -->
+      <div class="bg-slate-950 border-t border-slate-800 p-1.5 grid grid-cols-3 gap-1">
+        <button onclick="switchPhoneTab('banco')" data-tab="banco" class="phone-nav py-1.5 rounded-xl bg-pink-600 text-white font-bold text-[10px] flex flex-col items-center">
+          <span class="text-sm">🏦</span><span>Banco & Lavado</span>
+        </button>
+        <button onclick="switchPhoneTab('inversiones')" data-tab="inversiones" class="phone-nav py-1.5 rounded-xl bg-slate-900 text-slate-400 font-bold text-[10px] flex flex-col items-center">
+          <span class="text-sm">📈</span><span>Inversiones</span>
+        </button>
+        <button onclick="switchPhoneTab('europa')" data-tab="europa" class="phone-nav py-1.5 rounded-xl bg-slate-900 text-slate-400 font-bold text-[10px] flex flex-col items-center">
+          <span class="text-sm">🚢</span><span>Rutas Europa</span>
+        </button>
+        <button onclick="switchPhoneTab('facciones')" data-tab="facciones" class="phone-nav py-1.5 rounded-xl bg-slate-900 text-slate-400 font-bold text-[10px] flex flex-col items-center">
+          <span class="text-sm">⚔️</span><span>Facciones y Extorsión</span>
+        </button>
+        <button onclick="switchPhoneTab('poder')" data-tab="poder" class="phone-nav py-1.5 rounded-xl bg-slate-900 text-slate-400 font-bold text-[10px] flex flex-col items-center">
+          <span class="text-sm">🏛️</span><span>Poder y Corrupción</span>
+        </button>
+        <button onclick="switchPhoneTab('viajes')" data-tab="viajes" class="phone-nav py-1.5 rounded-xl bg-slate-900 text-slate-400 font-bold text-[10px] flex flex-col items-center">
+          <span class="text-sm">🗺️</span><span>Viajes y Misiones</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Registro de Service Worker PWA -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+    }
+  </script>
+
+  <script>
+    // =========================================================================
+    // 1. AUDIO SINTÉTICO (WEB AUDIO API SIN DEPENDENCIAS EXTERNAS)
+    // =========================================================================
+    let audioCtx = null;
+    let audioOn = true;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function toggleAudio() {
+      audioOn = !audioOn;
+      document.getElementById('audioBtn').innerText = audioOn ? '🔊' : '🔇';
+      if (audioOn) ensureAudio();
+    }
+
+    function sfx(type) {
+      if (!audioOn) return;
+      try {
+        ensureAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'coin') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.exponentialRampToValueAtTime(1480, now + 0.14);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+          osc.start(now); osc.stop(now + 0.16);
+        } else if (type === 'hit') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(55, now + 0.12);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.13);
+          osc.start(now); osc.stop(now + 0.13);
+        } else if (type === 'dog') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(450, now);
+          osc.frequency.exponentialRampToValueAtTime(720, now + 0.08);
+          osc.frequency.exponentialRampToValueAtTime(340, now + 0.18);
+          gain.gain.setValueAtTime(0.13, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+          osc.start(now); osc.stop(now + 0.2);
+        } else if (type === 'siren') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(560, now);
+          osc.frequency.linearRampToValueAtTime(850, now + 0.18);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.24);
+          osc.start(now); osc.stop(now + 0.24);
+        } else if (type === 'ui') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(660, now);
+          osc.frequency.setValueAtTime(880, now + 0.05);
+          gain.gain.setValueAtTime(0.07, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.11);
+          osc.start(now); osc.stop(now + 0.11);
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 2. LAS 10 REGIONES DE COLOMBIA Y ARQUITECTURA EMBLEMÁTICA
+    // =========================================================================
+    const CITIES = {
+      medellin: {
+        id: 'medellin', name: 'Medellín', region: 'Valle de Aburrá',
+        landmark: 'Puente de la 4 Sur & Parque Lleras',
+        mayor: 'Alcalde de Medellín (Íntegro)',
+        faction: 'combos', portExport: false,
+        groundHex: 0x1e293b, neonMain: 0xec4899, neonAlt: 0x22d3ee,
+        desc: 'Luces neón en El Poblado, Parque Lleras y el Puente de la 4 Sur.'
+      },
+      bogota: {
+        id: 'bogota', name: 'Bogotá D.C.', region: 'Capital de Colombia',
+        landmark: 'Torre Colpatria & Centro Internacional',
+        mayor: 'Alcalde Mayor de Bogotá (Íntegro)',
+        faction: 'combos', portExport: false,
+        groundHex: 0x1e2536, neonMain: 0xfacc15, neonAlt: 0xf43f5e,
+        desc: 'Centro financiero y sede de la Fiscalía General de la Nación.'
+      },
+      cali: {
+        id: 'cali', name: 'Cali', region: 'Valle del Cauca',
+        landmark: 'Bulevar del Río & Cristo Rey',
+        mayor: 'Alcalde de Cali (Íntegro)',
+        faction: 'guerrilla', portExport: false,
+        groundHex: 0x1f2e2b, neonMain: 0xfb7185, neonAlt: 0xfbbf24,
+        desc: 'Capital de la salsa y corredor estratégico hacia el Pacífico.'
+      },
+      barranquilla: {
+        id: 'barranquilla', name: 'Barranquilla', region: 'Atlántico Caribe',
+        landmark: 'Gran Malecón & Puerto del Río',
+        mayor: 'Alcalde de Barranquilla (Íntegro)',
+        faction: 'autodefensas', portExport: true,
+        groundHex: 0x292524, neonMain: 0xf59e0b, neonAlt: 0x22d3ee,
+        desc: 'Terminal marítima y fluvial habilitada para envíos internacionales a Europa.'
+      },
+      cartagena: {
+        id: 'cartagena', name: 'Cartagena', region: 'Bolívar Caribe',
+        landmark: 'Castillo San Felipe & Bahía',
+        mayor: 'Alcalde de Cartagena (Íntegro)',
+        faction: 'autodefensas', portExport: true,
+        groundHex: 0x2c2520, neonMain: 0xfbbf24, neonAlt: 0xec4899,
+        desc: 'Murallas iluminadas, hoteles boutique de lujo y puerto hacia Europa.'
+      },
+      bucaramanga: {
+        id: 'bucaramanga', name: 'Bucaramanga', region: 'Santander',
+        landmark: 'Viaducto Provincial La Novena',
+        mayor: 'Alcalde de Bucaramanga (Íntegro)',
+        faction: 'guerrilla', portExport: false,
+        groundHex: 0x1d2d28, neonMain: 0x34d399, neonAlt: 0x38bdf8,
+        desc: 'Ciudad de los parques y paso estratégico hacia el nororiente.'
+      },
+      pereira: {
+        id: 'pereira', name: 'Pereira', region: 'Eje Cafetero',
+        landmark: 'Viaducto César Gaviria Trujillo',
+        mayor: 'Alcalde de Pereira (Íntegro)',
+        faction: 'combos', portExport: false,
+        groundHex: 0x1b2e26, neonMain: 0x4ade80, neonAlt: 0xfacc15,
+        desc: 'Corazón comercial del Eje Cafetero con alto movimiento financiero.'
+      },
+      santamarta: {
+        id: 'santamarta', name: 'Santa Marta', region: 'Sierra Nevada & Caribe',
+        landmark: 'Sierra Nevada & Puerto Marítimo',
+        mayor: 'Alcalde de Santa Marta (Íntegro)',
+        faction: 'autodefensas', portExport: true,
+        groundHex: 0x2b241d, neonMain: 0x22d3ee, neonAlt: 0xf472b6,
+        desc: 'Estribaciones de la Sierra Nevada y puerto principal hacia Europa.'
+      },
+      llanos: {
+        id: 'llanos', name: 'Llanos Orientales', region: 'Meta / Villavicencio',
+        landmark: 'Puerta del Llano & Corredor Ariari',
+        mayor: 'Alcalde de Villavicencio (Íntegro)',
+        faction: 'guerrilla', portExport: false,
+        groundHex: 0x232e1e, neonMain: 0xa3e635, neonAlt: 0xfbbf24,
+        desc: 'Llanuras abiertas, rutas agroindustriales y presencia de grupos armados.'
+      },
+      amazonas: {
+        id: 'amazonas', name: 'Amazonas', region: 'Leticia / Triple Frontera',
+        landmark: 'Muelle Fluvial del Río Amazonas',
+        mayor: 'Alcalde de Leticia (Íntegro)',
+        faction: 'guerrilla', portExport: false,
+        groundHex: 0x132a22, neonMain: 0x2dd4bf, neonAlt: 0xc084fc,
+        desc: 'Selva tropical, frontera fluvial y acopio de mercancía.'
+      }
+    };
+
+    // =========================================================================
+    // 3. ESTADO GLOBAL (EN PESOS COP) Y GUARDADO AUTOMÁTICO
+    // =========================================================================
+    const SAVE_KEY = 'gta_plus_57_colombia_prod_v2';
+    let selectedCharId = 'mateo';
+    let gameStarted = false;
+
+    function fmtCOP(val) {
+      return '$' + Math.floor(val).toLocaleString('es-CO') + ' COP';
+    }
+
+    const DEFAULT_STATE = {
+      character: 'mateo',
+      currentCity: 'medellin',
+      cleanMoney: 3500000,
+      dirtyMoney: 400000,
+      health: 100,
+      maxHealth: 100,
+      armor: 25,
+      streetRespect: 45,
+      legalProfile: 65,
+      wantedLevel: 0,
+      wantedTimer: 0,
+      cargoKg: 0,
+      maxCargoKg: 100,
+      timeMinutes: 1095, // 18:15 Atardecer estilo GTA 6
+      isRaining: false,
+      weapon: { name: 'Puños', icon: '👊', damage: 20, range: 4.5, isGun: false },
+      bankCooldown: 0,
+      stockPrice: 112000,
+      stockHistory: [96000, 101000, 99000, 105000, 108000, 107000, 111000, 112000],
+      ownedShares: 0,
+      stockBias: 0,
+      marketNews: 'BVC Colombia: Inversionistas atentos a controles portuarios y turismo.',
+      businesses: [
+        { id: 'barberia', name: 'Barbería VIP El Poblado', city: 'medellin', icon: '💈', cost: 1400000, cleanIncome: 50000, launderRate: 130000, owned: false },
+        { id: 'lavadero', name: 'Autolavado Neón 24H', city: 'bogota', icon: '🧽', cost: 2300000, cleanIncome: 85000, launderRate: 220000, owned: false },
+        { id: 'discoteca', name: 'Club Nocturno Vice-57', city: 'cali', icon: '🪩', cost: 4200000, cleanIncome: 155000, launderRate: 390000, owned: false },
+        { id: 'hotel', name: 'Hotel Boutique Muralla', city: 'cartagena', icon: '🏨', cost: 7400000, cleanIncome: 290000, launderRate: 740000, owned: false }
+      ],
+      factions: {
+        combos: { id: 'combos', name: 'Combos Urbanos (Medellín / Bogotá / Eje)', icon: '🧢', rep: 48, extortionDue: 0, desc: 'Controlan plazas urbanas y cobran vacuna semanal a los comercios del centro.' },
+        guerrilla: { id: 'guerrilla', name: 'Guerrilla (Frentes Rurales)', icon: '🚩', rep: 38, extortionDue: 0, desc: 'Dominan corredores rurales en Llanos, Amazonas, Santander y suroccidente.' },
+        autodefensas: { id: 'autodefensas', name: 'Autodefensas (Bloque Caribe)', icon: '🦅', rep: 44, extortionDue: 0, desc: 'Controlan la Sierra Nevada y los accesos portuarios del Caribe.' }
+      },
+      corruptOfficials: [
+        { id: 'inspector', name: 'Inspector Portuario Caribe', role: 'Aduanas', icon: '🚢', cost: 1400000, risk: 20, buff: 'portShield', desc: 'Libera tu próximo contenedor hacia Europa sin inspección de escáner.' },
+        { id: 'auditor', name: 'Auditor Tributario Regional', role: 'Hacienda', icon: '📊', cost: 1800000, risk: 26, buff: 'auditShield', desc: 'Maquilla tus libros contables y eleva +18% tu Perfil Legal.' },
+        { id: 'oficial', name: 'Oficial de Retén Vial', role: 'Carreteras', icon: '🚓', cost: 1100000, risk: 16, buff: 'clearStars', desc: 'Borra hasta 3 estrellas de búsqueda policial inmediatamente.' },
+        { id: 'juez', name: 'Juez de Control Local', role: 'Despacho Local', icon: '⚖️', cost: 2500000, risk: 34, buff: 'blockExpropriation', desc: 'Frena temporalmente procesos de extinción de dominio de la Fiscalía.' }
+      ],
+      activeBuffs: {
+        portShield: false,
+        blockExpropriation: false
+      },
+      missions: [
+        { id: 'm1', stars: '★☆☆', title: 'Tinto y rumor en el centro', desc: 'Cómprale un tinto o almuerzo corrientazo a Don Álvaro o Doña Marta.', rewardClean: 600000, rewardDirty: 0, done: false },
+        { id: 'm2', stars: '★☆☆', title: 'Corazón de barrio', desc: 'Acaricia a Firulais, Toby o Canela o dale una moneda a un habitante de calle.', rewardClean: 500000, rewardDirty: 250000, done: false },
+        { id: 'm3', stars: '★★☆', title: 'Fachada en marcha', desc: 'Compra un negocio en Banco & Lavado para blanquear dinero sucio.', rewardClean: 1350000, rewardDirty: 0, done: false },
+        { id: 'm4', stars: '★★☆', title: 'Golpe a la bóveda', desc: 'Atraca el Banco Central de cualquier ciudad y escapa de la policía.', rewardClean: 0, rewardDirty: 2600000, done: false },
+        { id: 'm5', stars: '★★★', title: 'Ruta Caribe → Europa', desc: 'Compra kilos en la Plaza/Jíbaro y expórtalos desde Santa Marta, Cartagena o Barranquilla.', rewardClean: 4800000, rewardDirty: 0, done: false }
+      ]
+    };
+
+    let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+
+    function checkSavedGame() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+          document.getElementById('btnContinueSave').classList.remove('hidden');
+          document.getElementById('saveStatusBadge').innerText = 'Partida Guardada Disponible';
+        }
+      } catch (e) {}
+    }
+
+    function saveState(notify = false) {
+      if (!gameStarted) return;
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        if (notify) showToast('💾 Progreso guardado en GTA+57.', 'success');
+      } catch (e) {}
+    }
+
+    function selectCharacter(id) {
+      selectedCharId = id;
+      sfx('ui');
+      document.querySelectorAll('.char-card').forEach(c => {
+        c.className = 'char-card p-2.5 rounded-2xl bg-slate-900/90 border border-slate-700 text-left transition active:scale-95';
+      });
+      const active = document.getElementById('char_' + id);
+      if (active) {
+        active.className = 'char-card p-2.5 rounded-2xl bg-gradient-to-b from-pink-600/35 to-slate-900 border-2 border-amber-300 text-left transition active:scale-95';
+      }
+    }
+
+    function startGame(loadSaved) {
+      ensureAudio();
+      sfx('coin');
+      if (loadSaved) {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (raw) state = { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...JSON.parse(raw) };
+        } catch (e) {}
+      } else {
+        state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        state.character = selectedCharId;
+        if (selectedCharId === 'mateo') state.streetRespect = 55;
+        if (selectedCharId === 'valeria') state.legalProfile = 77;
+        if (selectedCharId === 'brayner') state.activeBuffs.portShield = true;
+      }
+
+      gameStarted = true;
+      document.getElementById('startScreen').classList.add('hidden');
+      document.getElementById('gameHudTop').classList.remove('hidden');
+      document.getElementById('gameHudBottom').classList.remove('hidden');
+
+      rebuildPlayerMesh();
+      rebuildCity3D();
+      updateHUD();
+      saveState();
+      showToast(`🌴 Bienvenido a GTA+57 · ${CITIES[state.currentCity].name} (${CITIES[state.currentCity].landmark})`, 'rumor');
+    }
+
+    // =========================================================================
+    // 4. MOTOR 3D CON THREE.JS (ESTÉTICA GTA 6 NEÓN TROPICAL + ARQUITECTURA)
+    // =========================================================================
+    const threeCanvas = document.getElementById('threeCanvas');
+    const renderer = new THREE.WebGLRenderer({ canvas: threeCanvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x2e1065);
+    scene.fog = new THREE.FogExp2(0x2e1065, 0.0085);
+
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, 280);
+    let camYaw = 0;
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function rotateCameraAngle() {
+      sfx('ui');
+      camYaw = (camYaw + Math.PI / 2) % (Math.PI * 2);
+      showToast('🎥 Ángulo de cámara 3D cambiado.', 'info');
+    }
+
+    function toggleRainWeather() {
+      sfx('ui');
+      state.isRaining = !state.isRaining;
+      rainSystem.visible = state.isRaining;
+      showToast(state.isRaining ? '🌧️ Lluvia tropical activada.' : '🌤️ Cielo despejado.', 'info');
+      updateHUD();
+    }
+
+    const ambientLight = new THREE.AmbientLight(0xf5d0fe, 0.65);
+    scene.add(ambientLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfde047, 1.25);
+    sunLight.position.set(35, 65, 25);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.camera.near = 5;
+    sunLight.shadow.camera.far = 160;
+    const dShadow = 58;
+    sunLight.shadow.camera.left = -dShadow;
+    sunLight.shadow.camera.right = dShadow;
+    sunLight.shadow.camera.top = dShadow;
+    sunLight.shadow.camera.bottom = -dShadow;
+    scene.add(sunLight);
+
+    const cityGroup = new THREE.Group();
+    scene.add(cityGroup);
+
+    // Partículas de lluvia tropical
+    const rainCount = 650;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainPos = new Float32Array(rainCount * 3);
+    for (let i = 0; i < rainCount; i++) {
+      rainPos[i * 3] = (Math.random() - 0.5) * 95;
+      rainPos[i * 3 + 1] = Math.random() * 34;
+      rainPos[i * 3 + 2] = (Math.random() - 0.5) * 95;
+    }
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+    const rainSystem = new THREE.Points(
+      rainGeo,
+      new THREE.PointsMaterial({ color: 0x67e8f9, size: 0.28, transparent: true, opacity: 0.72 })
+    );
+    rainSystem.visible = false;
+    scene.add(rainSystem);
+
+    function createHumanoidMesh(shirtHex, pantsHex = 0x0f172a, accessory = 'none', scale = 1) {
+      const g = new THREE.Group();
+      const torso = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95 * scale, 1.35 * scale, 0.55 * scale),
+        new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.45 })
+      );
+      torso.position.y = 1.45 * scale;
+      torso.castShadow = true;
+      g.add(torso);
+
+      const legs = new THREE.Mesh(
+        new THREE.BoxGeometry(0.84 * scale, 0.85 * scale, 0.5 * scale),
+        new THREE.MeshStandardMaterial({ color: pantsHex })
+      );
+      legs.position.y = 0.42 * scale;
+      legs.castShadow = true;
+      g.add(legs);
+
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.38 * scale, 14, 14),
+        new THREE.MeshStandardMaterial({ color: 0xf1c27d })
+      );
+      head.position.y = 2.45 * scale;
+      head.castShadow = true;
+      g.add(head);
+
+      if (accessory === 'cap') {
+        const cap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.42 * scale, 0.48 * scale, 0.2 * scale, 12),
+          new THREE.MeshStandardMaterial({ color: 0xec4899 })
+        );
+        cap.position.y = 2.78 * scale;
+        g.add(cap);
+      } else if (accessory === 'glasses') {
+        const visor = new THREE.Mesh(
+          new THREE.BoxGeometry(0.62 * scale, 0.14 * scale, 0.2 * scale),
+          new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x22d3ee, emissiveIntensity: 0.4 })
+        );
+        visor.position.set(0, 2.48 * scale, 0.32 * scale);
+        g.add(visor);
+      } else if (accessory === 'hat') {
+        const hat = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.45 * scale, 0.6 * scale, 0.18 * scale, 12),
+          new THREE.MeshStandardMaterial({ color: 0xfef08a })
+        );
+        hat.position.y = 2.8 * scale;
+        g.add(hat);
+      }
+      return g;
+    }
+
+    function createDogMesh(colorHex) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.45, 1.1), new THREE.MeshStandardMaterial({ color: colorHex }));
+      body.position.y = 0.45;
+      body.castShadow = true;
+      g.add(body);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.5), new THREE.MeshStandardMaterial({ color: colorHex }));
+      head.position.set(0, 0.72, 0.55);
+      head.castShadow = true;
+      g.add(head);
+
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, 0.12), new THREE.MeshStandardMaterial({ color: colorHex }));
+      tail.position.set(0, 0.75, -0.58);
+      tail.rotation.x = -0.45;
+      g.add(tail);
+      return g;
+    }
+
+    function createVehicleMesh(type, colorHex, neonHex) {
+      const g = new THREE.Group();
+      if (type === 'moto') {
+        const frame = new THREE.Mesh(
+          new THREE.BoxGeometry(0.75, 0.78, 2.3),
+          new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.5, roughness: 0.25 })
+        );
+        frame.position.y = 0.65;
+        frame.castShadow = true;
+        g.add(frame);
+
+        const underglow = new THREE.Mesh(
+          new THREE.BoxGeometry(0.6, 0.08, 2.0),
+          new THREE.MeshBasicMaterial({ color: neonHex })
+        );
+        underglow.position.y = 0.22;
+        g.add(underglow);
+      } else {
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(2.15, 1.1, 4.2),
+          new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.45, roughness: 0.25 })
+        );
+        body.position.y = 0.85;
+        body.castShadow = true;
+        g.add(body);
+
+        const cabin = new THREE.Mesh(
+          new THREE.BoxGeometry(1.85, 0.85, 2.3),
+          new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.7, roughness: 0.15 })
+        );
+        cabin.position.set(0, 1.75, -0.2);
+        cabin.castShadow = true;
+        g.add(cabin);
+
+        const underglow = new THREE.Mesh(
+          new THREE.BoxGeometry(2.0, 0.08, 3.9),
+          new THREE.MeshBasicMaterial({ color: neonHex })
+        );
+        underglow.position.y = 0.22;
+        g.add(underglow);
+      }
+      return g;
+    }
+
+    const player = {
+      x: 0, z: 2, radius: 0.85,
+      speed: 14.5, sprintSpeed: 22.5, isSprinting: false,
+      angle: 0, walkPhase: 0, attackCd: 0,
+      inVehicle: null,
+      mesh: createHumanoidMesh(0xec4899, 0x0f172a, 'cap', 1.06)
+    };
+    scene.add(player.mesh);
+
+    function rebuildPlayerMesh() {
+      scene.remove(player.mesh);
+      if (state.character === 'valeria') {
+        player.mesh = createHumanoidMesh(0x22d3ee, 0x1e1b4b, 'glasses', 1.04);
+      } else if (state.character === 'brayner') {
+        player.mesh = createHumanoidMesh(0xfacc15, 0x0f172a, 'glasses', 1.06);
+      } else {
+        player.mesh = createHumanoidMesh(0xec4899, 0x0f172a, 'cap', 1.06);
+      }
+      player.mesh.position.set(player.x, 0, player.z);
+      scene.add(player.mesh);
+    }
+
+    const BUILDINGS_3D = [
+      { id: 'bank', name: 'Banco Central', x: -24, z: -24, w: 13, d: 10, h: 12, color: 0x1e293b, neon: 0xfacc15, type: 'bank' },
+      { id: 'cityhall', name: 'Alcaldía & Fiscalía', x: 24, z: -24, w: 14, d: 10, h: 13, color: 0x172554, neon: 0x22d3ee, type: 'cityhall' },
+      { id: 'pharmacy', name: 'Droguería & Almacén', x: -24, z: 2, w: 11, d: 9, h: 6.8, color: 0x064e3b, neon: 0x34d399, type: 'pharmacy' },
+      { id: 'armory', name: 'Armería Clandestina', x: 24, z: 2, w: 11, d: 9, h: 6.8, color: 0x7f1d1d, neon: 0xf43f5e, type: 'armory' },
+      { id: 'park', name: 'Parque Central', x: 0, z: 25, w: 18, d: 15, h: 0.3, color: 0x15803d, neon: 0x4ade80, type: 'park' },
+      { id: 'terminal', name: 'Terminal / Puerto', x: 25, z: 25, w: 13, d: 10, h: 8, color: 0x312e81, neon: 0xe879f9, type: 'terminal' }
+    ];
+
+    let streetLights = [];
+    let vehicles = [];
+    let dogs = [];
+    let streetVendors = [];
+    let homelessNpcs = [];
+    let dealers = [];
+    let civilians = [];
+    let cops = [];
+    let collectors = [];
+    let bullets = [];
+
+    const STREET_RUMORS = [
+      '☕ Don Álvaro (Tinto): "En Santa Marta y Cartagena están pagando duro por contenedores hacia Europa."',
+      '🍲 Doña Marta (Almuerzos): "Pilas parcero, el Alcalde y la Fiscalía auditan negocios con mucho efectivo."',
+      '☕ Don Álvaro (Tinto): "Si montas negocio en el centro, guarda plata para la vacuna o ármate bien."',
+      '🍲 Doña Marta (Almuerzos): "Hoy la bolsa subió en turismo y logística portuaria, buen momento para invertir."'
+    ];
+
+    function buildRegionalLandmark3D(city) {
+      const lmGroup = new THREE.Group();
+      lmGroup.position.set(0, 0, -46);
+
+      if (city.id === 'medellin' || city.id === 'pereira' || city.id === 'bucaramanga') {
+        const tower1 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 22, 1.4), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+        tower1.position.set(-8, 11, 0);
+        const tower2 = tower1.clone();
+        tower2.position.set(8, 11, 0);
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(28, 1.2, 5), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+        deck.position.set(0, 6, 0);
+        const neonStrip = new THREE.Mesh(
+          new THREE.BoxGeometry(28.2, 0.35, 5.2),
+          new THREE.MeshBasicMaterial({ color: city.neonMain })
+        );
+        neonStrip.position.set(0, 6.2, 0);
+        lmGroup.add(tower1, tower2, deck, neonStrip);
+      } else if (city.id === 'bogota') {
+        const tower = new THREE.Mesh(
+          new THREE.BoxGeometry(9, 32, 9),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6, roughness: 0.2 })
+        );
+        tower.position.y = 16;
+        [0xfacc15, 0x3b82f6, 0xef4444].forEach((col, i) => {
+          const band = new THREE.Mesh(new THREE.BoxGeometry(9.3, 1.6, 9.3), new THREE.MeshBasicMaterial({ color: col }));
+          band.position.y = 26 + i * 2;
+          lmGroup.add(band);
+        });
+        lmGroup.add(tower);
+      } else if (city.id === 'cartagena') {
+        const wall = new THREE.Mesh(
+          new THREE.BoxGeometry(24, 9, 10),
+          new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 })
+        );
+        wall.position.y = 4.5;
+        const turret = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.5, 12, 10), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+        turret.position.set(0, 6, 4);
+        lmGroup.add(wall, turret);
+      } else {
+        const peak = new THREE.Mesh(
+          new THREE.ConeGeometry(16, 26, 7),
+          new THREE.MeshStandardMaterial({ color: city.id === 'santamarta' ? 0x334155 : 0x15803d })
+        );
+        peak.position.y = 13;
+        lmGroup.add(peak);
+      }
+      cityGroup.add(lmGroup);
+    }
+
+    function rebuildCity3D() {
+      while (cityGroup.children.length > 0) cityGroup.remove(cityGroup.children[0]);
+      streetLights = [];
+      vehicles = [];
+      dogs = [];
+      streetVendors = [];
+      homelessNpcs = [];
+      dealers = [];
+      civilians = [];
+
+      const city = CITIES[state.currentCity];
+
+      // Asfalto húmedo reflectivo estilo GTA 6
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(132, 132),
+        new THREE.MeshStandardMaterial({ color: city.groundHex, roughness: 0.5, metalness: 0.28 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      cityGroup.add(ground);
+
+      const roadMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.32, metalness: 0.45 });
+      [-12, 12].forEach(pos => {
+        const roadV = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 120), roadMat);
+        roadV.rotation.x = -Math.PI / 2;
+        roadV.position.set(pos, 0.03, 0);
+        roadV.receiveShadow = true;
+        cityGroup.add(roadV);
+
+        const roadH = new THREE.Mesh(new THREE.PlaneGeometry(120, 7.6), roadMat);
+        roadH.rotation.x = -Math.PI / 2;
+        roadH.position.set(0, 0.03, pos);
+        roadH.receiveShadow = true;
+        cityGroup.add(roadH);
+      });
+
+      buildRegionalLandmark3D(city);
+
+      BUILDINGS_3D.forEach(b => {
+        if (b.type === 'park') {
+          const lawn = new THREE.Mesh(new THREE.BoxGeometry(b.w, 0.25, b.d), new THREE.MeshStandardMaterial({ color: b.color }));
+          lawn.position.set(b.x, 0.12, b.z);
+          lawn.receiveShadow = true;
+          cityGroup.add(lawn);
+
+          [[-5, -4], [5, -4], [-5, 4], [5, 4], [0, 0]].forEach(([ox, oz]) => {
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 3.8, 8), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+            trunk.position.set(b.x + ox, 1.9, b.z + oz);
+            trunk.castShadow = true;
+            cityGroup.add(trunk);
+
+            const crown = new THREE.Mesh(new THREE.ConeGeometry(2.3, 3.5, 8), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+            crown.position.set(b.x + ox, 4.6, b.z + oz);
+            crown.castShadow = true;
+            cityGroup.add(crown);
+          });
+        } else {
+          const box = new THREE.Mesh(
+            new THREE.BoxGeometry(b.w, b.h, b.d),
+            new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.45, metalness: 0.3 })
+          );
+          box.position.set(b.x, b.h / 2, b.z);
+          box.castShadow = true;
+          box.receiveShadow = true;
+          cityGroup.add(box);
+
+          const neonBar = new THREE.Mesh(
+            new THREE.BoxGeometry(b.w + 0.5, 0.65, b.d + 0.5),
+            new THREE.MeshBasicMaterial({ color: b.neon })
+          );
+          neonBar.position.set(b.x, b.h + 0.32, b.z);
+          cityGroup.add(neonBar);
+        }
+      });
+
+      [[-16, -16], [16, -16], [-16, 16], [16, 16], [0, -16], [0, 16]].forEach(([lx, lz], idx) => {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 6.2, 8), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+        pole.position.set(lx, 3.1, lz);
+        cityGroup.add(pole);
+
+        const bulb = new THREE.PointLight(idx % 2 === 0 ? city.neonMain : city.neonAlt, 0.95, 26);
+        bulb.position.set(lx, 6.0, lz);
+        cityGroup.add(bulb);
+        streetLights.push(bulb);
+      });
+
+      // Vehículos conducibles (Moto Enduro & Camioneta 4x4)
+      const motoMesh = createVehicleMesh('moto', 0xec4899, 0x22d3ee);
+      motoMesh.position.set(7, 0, -2);
+      cityGroup.add(motoMesh);
+      vehicles.push({ id: 'moto', name: 'Moto Enduro 300', icon: '🏍️', x: 7, z: -2, angle: 0, maxSpeed: 33, mesh: motoMesh });
+
+      const suvMesh = createVehicleMesh('suv', 0xf8fafc, 0xec4899);
+      suvMesh.position.set(-8, 0, -10);
+      cityGroup.add(suvMesh);
+      vehicles.push({ id: 'suv', name: 'Camioneta 4x4 Blindada', icon: '🚙', x: -8, z: -10, angle: 0, maxSpeed: 28, mesh: suvMesh });
+
+      // Perros callejeros (Firulais, Toby, Canela)
+      [
+        { id: 'd1', name: 'Firulais', x: -2, z: 22, color: 0xd97706 },
+        { id: 'd2', name: 'Toby', x: 3, z: 26, color: 0xf8fafc },
+        { id: 'd3', name: 'Canela', x: -3, z: 28, color: 0x92400e }
+      ].forEach(d => {
+        const mesh = createDogMesh(d.color);
+        mesh.position.set(d.x, 0, d.z);
+        cityGroup.add(mesh);
+        dogs.push({ ...d, vx: 1.5, vz: 1, cd: 0, jumpAnim: 0, timer: 2, mesh });
+      });
+
+      // Vendedores ambulantes de tinto y almuerzo corrientazo
+      [
+        { id: 'v_tinto', role: 'tinto', name: 'Don Álvaro (Tinto Caliente)', icon: '☕', x: -14, z: -4, price: 2500, heal: 22, color: 0xf59e0b },
+        { id: 'v_almuerzo', role: 'almuerzo', name: 'Doña Marta (Almuerzo Corrientazo)', icon: '🍲', x: -14, z: 8, price: 12000, heal: 50, color: 0xec4899 }
+      ].forEach(v => {
+        const mesh = createHumanoidMesh(v.color, 0x1e293b, 'hat', 1);
+        mesh.position.set(v.x, 0, v.z);
+        cityGroup.add(mesh);
+
+        const cart = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 1.1), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+        cart.position.set(v.x + 1.3, 0.55, v.z);
+        cart.castShadow = true;
+        cityGroup.add(cart);
+        streetVendors.push({ ...v, mesh });
+      });
+
+      // Habitantes de calle
+      [
+        { id: 'h1', name: 'El Mono (Habitante de Calle)', x: -10, z: 19 },
+        { id: 'h2', name: 'Don Jairo (Habitante de Calle)', x: 10, z: 18 }
+      ].forEach(h => {
+        const mesh = createHumanoidMesh(0x64748b, 0x1e293b, 'none', 0.96);
+        mesh.position.set(h.x, 0, h.z);
+        cityGroup.add(mesh);
+        homelessNpcs.push({ ...h, helpedCd: 0, mesh });
+      });
+
+      // Plaza / Jíbaro
+      const dealerMesh = createHumanoidMesh(0x9333ea, 0x090d16, 'cap', 1);
+      dealerMesh.position.set(15, 0, 8);
+      cityGroup.add(dealerMesh);
+      dealers.push({ id: 'jibaro', name: `Plaza / Jíbaro (${city.name})`, x: 15, z: 8, mesh: dealerMesh });
+
+      // Transeúntes
+      const civColors = [0x22d3ee, 0xf472b6, 0xc084fc, 0x34d399, 0xfbbf24, 0xf8fafc];
+      for (let i = 0; i < 12; i++) {
+        const cx = (Math.random() - 0.5) * 68;
+        const cz = (Math.random() - 0.5) * 68;
+        const mesh = createHumanoidMesh(civColors[i % civColors.length], 0x1e293b, 'none', 1);
+        mesh.position.set(cx, 0, cz);
+        cityGroup.add(mesh);
+        civilians.push({
+          id: 'civ_' + i, x: cx, z: cz,
+          vx: (Math.random() - 0.5) * 3.5,
+          vz: (Math.random() - 0.5) * 3.5,
+          cash: Math.floor(80000 + Math.random() * 240000),
+          robCd: 0, fleeTimer: 0, timer: 2 + Math.random() * 3, mesh
+        });
+      }
+    }
+
+    // =========================================================================
+    // 5. CONTROLES TÁCTILES (JOYSTICK VIRTUAL) Y TECLADO
+    // =========================================================================
+    const joyBase = document.getElementById('joystickBase');
+    const joyStick = document.getElementById('joystickStick');
+    let joyPointerId = null;
+    let joyVec = { x: 0, y: 0 };
+
+    function moveStick(clientX, clientY) {
+      const rect = joyBase.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width / 2 - 16;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyVec.x = dx / maxR;
+      joyVec.y = dy / maxR;
+    }
+
+    joyBase.addEventListener('pointerdown', (e) => {
+      ensureAudio();
+      joyPointerId = e.pointerId;
+      joyBase.setPointerCapture(e.pointerId);
+      moveStick(e.clientX, e.clientY);
+    });
+    joyBase.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== joyPointerId) return;
+      moveStick(e.clientX, e.clientY);
+    });
+    function endStick(e) {
+      if (e && e.pointerId !== joyPointerId) return;
+      joyPointerId = null;
+      joyVec = { x: 0, y: 0 };
+      joyStick.style.transform = 'translate(0px, 0px)';
+    }
+    joyBase.addEventListener('pointerup', endStick);
+    joyBase.addEventListener('pointercancel', endStick);
+
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.key.toLowerCase()] = true;
+      if (e.key === 'Shift') setSprinting(true);
+      if (e.code === 'Space' && gameStarted) playerAttack();
+    });
+    window.addEventListener('keyup', (e) => {
+      keys[e.key.toLowerCase()] = false;
+      if (e.key === 'Shift') setSprinting(false);
+    });
+
+    function setSprinting(val) {
+      player.isSprinting = val;
+      const btn = document.getElementById('btnSprint');
+      if (val) btn.classList.add('bg-cyan-500/40', 'border-white');
+      else btn.classList.remove('bg-cyan-500/40', 'border-white');
+    }
+
+    // =========================================================================
+    // 6. NOTIFICACIONES, MISIONES Y UTILIDADES ECONÓMICAS
+    // =========================================================================
+    function showToast(msg, tone = 'info') {
+      const stack = document.getElementById('toastStack');
+      const el = document.createElement('div');
+      const styles = {
+        info: 'bg-slate-950/95 border-slate-600 text-white',
+        success: 'bg-emerald-950/95 border-emerald-400 text-emerald-200',
+        crime: 'bg-amber-950/95 border-amber-400 text-amber-200',
+        police: 'bg-rose-950/95 border-rose-500 text-rose-200',
+        rumor: 'bg-fuchsia-950/95 border-pink-400 text-pink-100'
+      };
+      el.className = `px-3.5 py-2 rounded-2xl border shadow-2xl text-xs font-bold text-center backdrop-blur-md transition-opacity duration-300 ${styles[tone] || styles.info}`;
+      el.innerText = msg;
+      stack.appendChild(el);
+      if (stack.children.length > 3) stack.removeChild(stack.firstChild);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3300);
+    }
+
+    function spendAnyMoney(amount) {
+      if (state.cleanMoney + state.dirtyMoney < amount) return false;
+      if (state.dirtyMoney >= amount) {
+        state.dirtyMoney -= amount;
+      } else {
+        const rem = amount - state.dirtyMoney;
+        state.dirtyMoney = 0;
+        state.cleanMoney -= rem;
+      }
+      return true;
+    }
+
+    function completeMission(id) {
+      const m = state.missions.find(x => x.id === id);
+      if (!m || m.done) return;
+      m.done = true;
+      state.cleanMoney += m.rewardClean;
+      state.dirtyMoney += m.rewardDirty;
+      sfx('coin');
+      showToast(`🏆 ¡Misión completada: ${m.title}!`, 'success');
+      saveState();
+      updateHUD();
+    }
+
+    function addWanted(stars) {
+      state.wantedLevel = Math.min(5, state.wantedLevel + stars);
+      state.wantedTimer = 20;
+      sfx('siren');
+      while (cops.length < state.wantedLevel) {
+        const a = Math.random() * Math.PI * 2;
+        const cx = Math.max(-52, Math.min(52, player.x + Math.cos(a) * 26));
+        const cz = Math.max(-52, Math.min(52, player.z + Math.sin(a) * 26));
+        const mesh = createVehicleMesh('suv', 0x0f172a, 0x38bdf8);
+        mesh.position.set(cx, 0, cz);
+        scene.add(mesh);
+        cops.push({ x: cx, z: cz, speed: 13.5 + state.wantedLevel * 1.2, hp: 55, shootCd: 1.3, mesh });
+      }
+    }
+
+    // =========================================================================
+    // 7. INTERACCIONES DE CALLE, LOCALES, BANCO Y COMBATE
+    // =========================================================================
+    function openStreetModal(badge, title, desc, bodyHtml) {
+      sfx('ui');
+      document.getElementById('streetModalBadge').innerText = badge;
+      document.getElementById('streetModalTitle').innerText = title;
+      document.getElementById('streetModalDesc').innerText = desc;
+      document.getElementById('streetModalBody').innerHTML = bodyHtml;
+      const m = document.getElementById('streetModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeStreetModal() {
+      const m = document.getElementById('streetModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function petDog(dogId) {
+      const d = dogs.find(x => x.id === dogId);
+      if (!d) return;
+      d.cd = 4;
+      d.jumpAnim = 1.0;
+      state.health = Math.min(state.maxHealth, state.health + 18);
+      state.streetRespect = Math.min(100, state.streetRespect + 4);
+      state.legalProfile = Math.min(100, state.legalProfile + 3);
+      sfx('dog');
+      showToast(`🐾 Acariciaste a ${d.name} (+18 Salud +Calma).`, 'success');
+      completeMission('m2');
+      updateHUD();
+    }
+
+    function interactVendor(vendorId) {
+      const v = streetVendors.find(x => x.id === vendorId);
+      if (!v) return;
+      const rumor = STREET_RUMORS[Math.floor(Math.random() * STREET_RUMORS.length)];
+      openStreetModal(
+        'Vida de Calle · GTA+57',
+        `${v.icon} ${v.name}`,
+        `Recupera salud y escucha rumores reales de la calle en ${CITIES[state.currentCity].name}.`,
+        `
+          <div class="bg-slate-800/80 border border-pink-500/35 rounded-2xl p-3 text-xs text-amber-200 italic">
+            ${rumor}
+          </div>
+          <button onclick="buyStreetFood('${v.id}')" class="w-full py-3 rounded-2xl bg-emerald-500 text-slate-950 font-black text-sm active:scale-95">
+            Comprar ${v.role === 'tinto' ? 'Tinto Caliente' : 'Almuerzo Corrientazo'} (${fmtCOP(v.price)} · +${v.heal} Salud)
+          </button>
+        `
+      );
+    }
+
+    function buyStreetFood(vendorId) {
+      const v = streetVendors.find(x => x.id === vendorId);
+      if (!v) return;
+      if (!spendAnyMoney(v.price)) return showToast('Dinero insuficiente.', 'info');
+      state.health = Math.min(state.maxHealth, state.health + v.heal);
+      state.streetRespect = Math.min(100, state.streetRespect + 3);
+      sfx('coin');
+      showToast(`Consumiste ${v.role === 'tinto' ? 'tinto' : 'almuerzo corrientazo'} (+${v.heal} Salud).`, 'success');
+      completeMission('m1');
+      closeStreetModal();
+      updateHUD();
+    }
+
+    function helpHomeless(hId) {
+      const h = homelessNpcs.find(x => x.id === hId);
+      if (!h || h.helpedCd > 0) return;
+      if (!spendAnyMoney(10000)) return showToast('Necesitas $10,000 COP para ayudar.', 'info');
+      h.helpedCd = 20;
+      state.streetRespect = Math.min(100, state.streetRespect + 8);
+      if (state.wantedLevel > 0) {
+        state.wantedLevel = Math.max(0, state.wantedLevel - 1);
+        if (state.wantedLevel === 0) {
+          cops.forEach(c => scene.remove(c.mesh));
+          cops.length = 0;
+        }
+        showToast(`${h.name}: "¡Hágale por este callejón parcero, yo despisto la patrulla!" (-1 ★)`, 'rumor');
+      } else {
+        showToast(`${h.name}: "Dios se lo pague mano, la calle lo respalda. Ojo con los retenes." (+8% Calle)`, 'rumor');
+      }
+      sfx('coin');
+      completeMission('m2');
+      updateHUD();
+    }
+
+    function openPharmacyModal() {
+      openStreetModal(
+        'Comercio Legal',
+        '💊 Droguería & Almacén',
+        'Compra botiquines médicos o chalecos de blindaje para sobrevivir a enfrentamientos.',
+        `
+          <button onclick="buyMedkit(150000, 50)" class="w-full p-3 rounded-2xl bg-slate-800 border border-emerald-500/50 flex justify-between items-center active:scale-95">
+            <span class="text-xs font-black text-white">🩹 Botiquín Médico (+50 Salud)</span>
+            <span class="text-xs font-black text-emerald-400">$150,000 COP</span>
+          </button>
+          <button onclick="buyArmor(350000, 50)" class="w-full p-3 rounded-2xl bg-slate-800 border border-cyan-500/50 flex justify-between items-center active:scale-95">
+            <span class="text-xs font-black text-white">🛡️ Chaleco Antibalas (+50 Blindaje)</span>
+            <span class="text-xs font-black text-cyan-400">$350,000 COP</span>
+          </button>
+        `
+      );
+    }
+
+    function buyMedkit(cost, amount) {
+      if (!spendAnyMoney(cost)) return showToast('Dinero insuficiente.', 'info');
+      state.health = Math.min(state.maxHealth, state.health + amount);
+      sfx('coin');
+      showToast('🩹 Salud restaurada.', 'success');
+      closeStreetModal();
+      updateHUD();
+    }
+
+    function buyArmor(cost, amount) {
+      if (!spendAnyMoney(cost)) return showToast('Dinero insuficiente.', 'info');
+      state.armor = Math.min(100, state.armor + amount);
+      sfx('coin');
+      showToast('🛡️ Blindaje equipado.', 'success');
+      closeStreetModal();
+      updateHUD();
+    }
+
+    function openArmoryModal() {
+      openStreetModal(
+        'Mercado Negro',
+        '🔫 Armería Clandestina',
+        'Mejora tu armamento para defender tus negocios de cobradores o enfrentar operativos.',
+        `
+          <button onclick="equipWeapon('Machete / Navaja', '🗡️', 34, 5.2, false, 450000)" class="w-full p-3 rounded-2xl bg-slate-800 border border-slate-600 flex justify-between items-center active:scale-95">
+            <span class="text-xs font-black text-white">🗡️ Machete / Navaja (Daño 34)</span>
+            <span class="text-xs font-black text-amber-400">$450,000 COP</span>
+          </button>
+          <button onclick="equipWeapon('Pistola 9mm', '🔫', 50, 26, true, 1400000)" class="w-full p-3 rounded-2xl bg-slate-800 border border-rose-500/50 flex justify-between items-center active:scale-95">
+            <span class="text-xs font-black text-white">🔫 Pistola 9mm (A distancia · Daño 50)</span>
+            <span class="text-xs font-black text-amber-400">$1,400,000 COP</span>
+          </button>
+          <button onclick="equipWeapon('Subfusil Táctico', '💥', 75, 32, true, 3100000)" class="w-full p-3 rounded-2xl bg-slate-800 border border-amber-500/60 flex justify-between items-center active:scale-95">
+            <span class="text-xs font-black text-white">💥 Subfusil Táctico (Alto poder · Daño 75)</span>
+            <span class="text-xs font-black text-amber-400">$3,100,000 COP</span>
+          </button>
+        `
+      );
+    }
+
+    function equipWeapon(name, icon, damage, range, isGun, cost) {
+      if (!spendAnyMoney(cost)) return showToast(`Necesitas ${fmtCOP(cost)}.`, 'info');
+      state.weapon = { name, icon, damage, range, isGun };
+      state.legalProfile = Math.max(0, state.legalProfile - 8);
+      sfx('coin');
+      showToast(`Equipaste: ${icon} ${name}`, 'crime');
+      closeStreetModal();
+      updateHUD();
+    }
+
+    function openDealerModal() {
+      const city = CITIES[state.currentCity];
+      openStreetModal(
+        'Microtráfico & Acopio',
+        `🌿 Plaza / Jíbaro (${city.name})`,
+        'Compra kilos para despachar en contenedores desde puertos del Caribe o vende al menudeo.',
+        `
+          <button onclick="buyMerch(10, 450000)" class="w-full p-3 rounded-2xl bg-slate-800 border border-amber-500/40 flex justify-between items-center active:scale-95">
+            <span class="text-xs font-black text-white">📦 Comprar Lote 10 kg</span>
+            <span class="text-xs font-black text-amber-400">$450,000 COP</span>
+          </button>
+          <button onclick="buyMerch(25, 1050000)" class="w-full p-3 rounded-2xl bg-slate-800 border border-amber-500/60 flex justify-between items-center active:scale-95">
+            <span class="text-xs font-black text-white">📦 Comprar Lote 25 kg</span>
+            <span class="text-xs font-black text-amber-400">$1,050,000 COP</span>
+          </button>
+          <button onclick="sellStreetRetail()" class="w-full p-3 rounded-2xl bg-purple-900/70 border border-purple-400/50 flex justify-between items-center active:scale-95">
+            <span class="text-xs font-black text-purple-200">💸 Vender 10 kg al menudeo</span>
+            <span class="text-xs font-black text-emerald-300">+$790,000 COP</span>
+          </button>
+        `
+      );
+    }
+
+    function buyMerch(kg, cost) {
+      if (state.cargoKg + kg > state.maxCargoKg) return showToast('Capacidad máxima (100 kg) llena.', 'info');
+      if (!spendAnyMoney(cost)) return showToast(`Necesitas ${fmtCOP(cost)}.`, 'info');
+      state.cargoKg += kg;
+      state.legalProfile = Math.max(0, state.legalProfile - 6);
+      sfx('coin');
+      showToast(`📦 Adquiriste ${kg} kg. Total: ${state.cargoKg} kg.`, 'crime');
+      closeStreetModal();
+      updateHUD();
+    }
+
+    function sellStreetRetail() {
+      if (state.cargoKg < 10) return showToast('Necesitas al menos 10 kg.', 'info');
+      state.cargoKg -= 10;
+      state.dirtyMoney += 790000;
+      state.streetRespect = Math.min(100, state.streetRespect + 4);
+      sfx('coin');
+      showToast('💸 Vendiste 10 kg en la esquina (+$790,000 COP sucios).', 'crime');
+      if (Math.random() < 0.45) addWanted(1);
+      closeStreetModal();
+      updateHUD();
+    }
+
+    function talkCivilian() {
+      const city = CITIES[state.currentCity];
+      const quotes = [
+        `"¡Quiubo pues! Aquí en ${city.name} la Alcaldía y Fiscalía tienen vigilancia estricta sobre el lavado."`,
+        `"Reforzaron los retenes en puertos y carreteras hacia el Caribe."`,
+        `"Si abres negocio en el centro, ten listo para la vacuna o monta buena seguridad."`
+      ];
+      sfx('ui');
+      showToast(`Ciudadano: ${quotes[Math.floor(Math.random() * quotes.length)]}`, 'rumor');
+    }
+
+    function robCivilian(civId) {
+      const c = civilians.find(x => x.id === civId);
+      if (!c || c.robCd > 0) return;
+      const loot = c.cash;
+      c.robCd = 25;
+      c.fleeTimer = 7;
+      const a = Math.atan2(c.z - player.z, c.x - player.x);
+      c.vx = Math.cos(a) * 10;
+      c.vz = Math.sin(a) * 10;
+
+      state.dirtyMoney += loot;
+      state.legalProfile = Math.max(0, state.legalProfile - 7);
+      sfx('coin');
+      showToast(`🥷 Robaste ${fmtCOP(loot)} en efectivo.`, 'crime');
+      addWanted(1);
+      updateHUD();
+    }
+
+    let heistProgress = 0;
+    function startBankRobbery() {
+      if (state.bankCooldown > 0) return showToast(`Bóveda bloqueada. Vuelve en ${Math.ceil(state.bankCooldown)}s.`, 'info');
+      heistProgress = 20;
+      addWanted(3);
+      openStreetModal(
+        '🚨 GOLPE AL BANCO',
+        `🏦 Bóveda Central de ${CITIES[state.currentCity].name}`,
+        '¡Toca rápido para vulnerar la bóveda antes de que te rodeen las patrullas!',
+        `
+          <div class="w-full h-5 bg-slate-800 rounded-full overflow-hidden border border-slate-600">
+            <div id="vaultBar" class="h-full bg-gradient-to-r from-amber-400 to-pink-500 transition-all duration-75" style="width:20%"></div>
+          </div>
+          <button onclick="pushVaultCrack()" class="w-full py-3.5 rounded-2xl bg-amber-400 text-slate-950 font-black text-base shadow-lg active:scale-95">
+            ⚡ ¡FORZAR CERRADURA! (+16%)
+          </button>
+        `
+      );
+    }
+
+    function pushVaultCrack() {
+      sfx('coin');
+      heistProgress += 16;
+      const bar = document.getElementById('vaultBar');
+      if (bar) bar.style.width = Math.min(100, heistProgress) + '%';
+      if (heistProgress >= 100) {
+        closeStreetModal();
+        const loot = Math.floor(2900000 + Math.random() * 1900000);
+        state.dirtyMoney += loot;
+        state.bankCooldown = 45;
+        state.streetRespect = Math.min(100, state.streetRespect + 10);
+        state.legalProfile = Math.max(0, state.legalProfile - 15);
+        showToast(`💰 ¡Bóveda abierta! Obtuviste ${fmtCOP(loot)} sucios. ¡Escapa!`, 'crime');
+        completeMission('m4');
+        updateHUD();
+      }
+    }
+
+    function visitCityHall() {
+      const city = CITIES[state.currentCity];
+      openStreetModal(
+        'Institucionalidad',
+        `🏛️ ${city.mayor}`,
+        'Las Alcaldías y la Fiscalía General son incorruptibles y ejecutan extinción de dominio si tu dinero sucio supera tu respaldo legal.',
+        `
+          <div class="bg-slate-800/80 border border-cyan-500/40 rounded-2xl p-3 text-xs space-y-1">
+            <div>Tu Perfil Legal: <b class="text-cyan-300">${Math.round(state.legalProfile)}%</b></div>
+            <div class="text-slate-400">Declara impuestos voluntarios para blindar tus activos.</div>
+          </div>
+          <button onclick="payVoluntaryTax()" class="w-full py-3 rounded-2xl bg-cyan-400 text-slate-950 font-black text-xs active:scale-95">
+            ⚖️ Declarar Renta ($600,000 COP Limpios → +15% Perfil Legal)
+          </button>
+        `
+      );
+    }
+
+    function payVoluntaryTax() {
+      if (state.cleanMoney < 600000) return showToast('Necesitas $600,000 COP en Banco (Dinero Limpio).', 'info');
+      state.cleanMoney -= 600000;
+      state.legalProfile = Math.min(100, state.legalProfile + 15);
+      sfx('coin');
+      showToast('⚖️ Impuestos declarados. Perfil Legal +15%.', 'success');
+      closeStreetModal();
+      updateHUD();
+    }
+
+    function toggleVehicle(vehId) {
+      if (player.inVehicle) {
+        const v = player.inVehicle;
+        player.x = v.x + 2.2;
+        player.z = v.z;
+        player.inVehicle = null;
+        player.mesh.visible = true;
+        document.getElementById('sprintText').innerText = 'CORRER';
+        showToast(`Bajaste de ${v.name}`, 'info');
+        return;
+      }
+      const v = vehicles.find(x => x.id === vehId);
+      if (!v) return;
+      player.inVehicle = v;
+      player.mesh.visible = false;
+      document.getElementById('sprintText').innerText = 'TURBO';
+      sfx('coin');
+      showToast(`Conduciendo ${v.name}`, 'success');
+    }
+
+    function playerAttack() {
+      if (player.attackCd > 0) return;
+      player.attackCd = 0.28;
+      sfx('hit');
+
+      let targetAngle = player.angle;
+      let bestDist = state.weapon.range;
+      const targets = [...collectors, ...cops];
+
+      targets.forEach(t => {
+        const d = Math.hypot(t.x - player.x, t.z - player.z);
+        if (d < bestDist) {
+          bestDist = d;
+          targetAngle = Math.atan2(t.z - player.z, t.x - player.x);
+        }
+      });
+
+      if (state.weapon.isGun) {
+        const bMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.18, 6, 6),
+          new THREE.MeshBasicMaterial({ color: 0xfde047 })
+        );
+        bMesh.position.set(player.x, 1.4, player.z);
+        scene.add(bMesh);
+        bullets.push({
+          x: player.x, z: player.z,
+          vx: Math.cos(targetAngle) * 46,
+          vz: Math.sin(targetAngle) * 46,
+          dmg: state.weapon.damage,
+          fromPlayer: true, life: 0.65, mesh: bMesh
+        });
+      } else {
+        damageEnemiesInRadius(player.x + Math.cos(targetAngle) * 2.2, player.z + Math.sin(targetAngle) * 2.2, 3.3, state.weapon.damage);
+      }
+    }
+
+    function damageEnemiesInRadius(hx, hz, radius, dmg) {
+      for (let i = collectors.length - 1; i >= 0; i--) {
+        const ec = collectors[i];
+        if (Math.hypot(ec.x - hx, ec.z - hz) <= radius) {
+          ec.hp -= dmg;
+          if (ec.hp <= 0) {
+            scene.remove(ec.mesh);
+            collectors.splice(i, 1);
+            state.dirtyMoney += 520000;
+            state.streetRespect = Math.min(100, state.streetRespect + 7);
+            showToast('💥 Neutralizaste al cobrador de vacuna (+$520,000 COP sucios).', 'crime');
+          }
+        }
+      }
+      for (let i = cops.length - 1; i >= 0; i--) {
+        const c = cops[i];
+        if (Math.hypot(c.x - hx, c.z - hz) <= radius) {
+          c.hp -= dmg;
+          if (c.hp <= 0) {
+            scene.remove(c.mesh);
+            cops.splice(i, 1);
+            addWanted(1);
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 8. SMARTPHONE VIRTUAL: "CELULAR +57" (5 APPS COMPLETAS + VIAJES)
+    // =========================================================================
+    let currentPhoneTab = 'banco';
+
+    function openPhoneTab(tab) {
+      sfx('ui');
+      document.getElementById('phoneAlertDot').classList.add('hidden');
+      const modal = document.getElementById('phoneModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      switchPhoneTab(tab || currentPhoneTab);
+    }
+
+    function closePhone() {
+      const modal = document.getElementById('phoneModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function switchPhoneTab(tab) {
+      currentPhoneTab = tab;
+      sfx('ui');
+      document.querySelectorAll('.phone-nav').forEach(btn => {
+        if (btn.dataset.tab === tab) {
+          btn.className = 'phone-nav py-1.5 rounded-xl bg-pink-600 text-white font-bold text-[10px] flex flex-col items-center';
+        } else {
+          btn.className = 'phone-nav py-1.5 rounded-xl bg-slate-900 text-slate-400 font-bold text-[10px] flex flex-col items-center';
+        }
+      });
+
+      const titles = {
+        banco: '🏦 Banco & Lavado de Activos',
+        inversiones: '📈 Inversiones (Bolsa BVC)',
+        europa: '🚢 Rutas Europa (Exportación)',
+        facciones: '⚔️ Facciones y Extorsión',
+        poder: '🏛️ Poder y Corrupción',
+        viajes: '🗺️ Viajes y Misiones (10 Regiones)'
+      };
+      document.getElementById('phoneTitle').innerText = titles[tab];
+      document.getElementById('phoneCarrier').innerText = `CELULAR +57 · ${CITIES[state.currentCity].name.toUpperCase()}`;
+      document.getElementById('phoneCleanVal').innerText = fmtCOP(state.cleanMoney);
+      document.getElementById('phoneDirtyVal').innerText = fmtCOP(state.dirtyMoney);
+
+      renderPhoneTab(tab);
+    }
+
+    function renderPhoneTab(tab) {
+      const box = document.getElementById('phoneContent');
+
+      if (tab === 'banco') {
+        const totalLaunder = state.businesses.reduce((acc, b) => acc + (b.owned ? b.launderRate : 0), 0);
+        const auditRisk = state.legalProfile < 30 && state.dirtyMoney > 2000000 ? 'ALTO (Extinción de Dominio)' : 'BAJO / CONTROLADO';
+        box.innerHTML = `
+          <div class="grid grid-cols-2 gap-2">
+            <div class="p-3 rounded-2xl bg-emerald-950/70 border border-emerald-500/40">
+              <div class="text-[10px] font-bold text-emerald-300">BANCO (LIMPIO)</div>
+              <div class="text-sm sm:text-base font-black text-emerald-400">${fmtCOP(state.cleanMoney)}</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-amber-950/70 border border-amber-500/40">
+              <div class="text-[10px] font-bold text-amber-300">EFECTIVO (SUCIO)</div>
+              <div class="text-sm sm:text-base font-black text-amber-400">${fmtCOP(state.dirtyMoney)}</div>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-slate-800/85 border border-slate-700 space-y-1 text-xs">
+            <div class="flex justify-between">
+              <span class="text-slate-400">Lavado Automático:</span>
+              <span class="font-black text-purple-300">${fmtCOP(totalLaunder)} / 4s</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">Perfil Legal:</span>
+              <span class="font-black text-cyan-300">${Math.round(state.legalProfile)}%</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">Riesgo Fiscalía:</span>
+              <span class="font-black ${auditRisk.startsWith('ALTO') ? 'text-rose-400' : 'text-emerald-400'}">${auditRisk}</span>
+            </div>
+          </div>
+
+          <div class="text-[11px] font-black uppercase text-purple-300 pt-1">🏢 Negocios Fachada (Blanqueo de Activos)</div>
+          ${state.businesses.map(b => `
+            <div class="p-2.5 rounded-2xl bg-slate-800/85 border ${b.owned ? 'border-emerald-500/50' : 'border-slate-700'} flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <div class="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center text-lg shrink-0">${b.icon}</div>
+                <div>
+                  <div class="text-xs font-black text-white">${b.name}</div>
+                  <div class="text-[10px] text-slate-400">${CITIES[b.city].name} · Lava $${(b.launderRate/1000)}k/4s</div>
+                </div>
+              </div>
+              ${b.owned
+                ? `<span class="px-2 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 text-[10px] font-black shrink-0">Activo</span>`
+                : `<button onclick="buyBusiness('${b.id}')" class="px-2.5 py-2 rounded-xl ${state.cleanMoney >= b.cost ? 'bg-emerald-500 text-slate-950' : 'bg-slate-700 text-slate-400'} font-black text-[10px] shrink-0 active:scale-95">$${(b.cost/1000000).toFixed(1)}M</button>`
+              }
+            </div>
+          `).join('')}
+
+          <div class="flex gap-2 pt-1">
+            <button onclick="saveState(true)" class="flex-1 py-2.5 rounded-xl bg-emerald-600 font-black text-xs active:scale-95">💾 Guardar</button>
+            <button onclick="resetFullGame()" class="flex-1 py-2.5 rounded-xl bg-rose-600/35 border border-rose-500 font-black text-xs active:scale-95">🔄 Reiniciar</button>
+          </div>
+        `;
+      }
+
+      else if (tab === 'inversiones') {
+        const valTotal = Math.round(state.ownedShares * state.stockPrice);
+        box.innerHTML = `
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex justify-between items-center">
+              <div>
+                <div class="text-[10px] font-bold text-slate-400">BOLSA DE VALORES (BVC / CRIPTO)</div>
+                <div class="text-lg font-black text-emerald-400">${fmtCOP(state.stockPrice)}</div>
+              </div>
+              <div class="text-right text-xs">
+                <div class="text-slate-400">Tu Portafolio</div>
+                <div class="font-black text-white">${state.ownedShares} acc.</div>
+                <div class="text-[10px] text-cyan-300 font-bold">${fmtCOP(valTotal)}</div>
+              </div>
+            </div>
+            <canvas id="stockCanvas" class="w-full h-24 bg-slate-900 rounded-xl border border-slate-800"></canvas>
+            <div class="text-[11px] text-amber-200 bg-slate-900 p-2.5 rounded-xl">📰 ${state.marketNews}</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="tradeStock('buy', 1)" class="py-2.5 rounded-xl bg-emerald-600 font-black text-xs active:scale-95">Comprar 1 Acción</button>
+              <button onclick="tradeStock('buy', 'max')" class="py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500 text-emerald-300 font-black text-xs active:scale-95">Invertir Todo Banco</button>
+              <button onclick="tradeStock('sell', 1)" class="py-2.5 rounded-xl bg-rose-600 font-black text-xs active:scale-95">Vender 1 Acción</button>
+              <button onclick="tradeStock('sell', 'all')" class="py-2.5 rounded-xl bg-rose-500/20 border border-rose-500 text-rose-300 font-black text-xs active:scale-95">Liquidar Todo</button>
+            </div>
+          </div>
+        `;
+        setTimeout(drawStockChart, 20);
+      }
+
+      else if (tab === 'europa') {
+        const city = CITIES[state.currentCity];
+        const routes = [
+          { id: 'valencia', name: 'Valencia, España 🇪🇸', minKg: 20, perKg: 105000, risk: 20 },
+          { id: 'amberes', name: 'Amberes, Bélgica 🇧🇪', minKg: 40, perKg: 140000, risk: 34 },
+          { id: 'rotterdam', name: 'Róterdam, Países Bajos 🇳🇱', minKg: 60, perKg: 180000, risk: 46 }
+        ];
+        box.innerHTML = `
+          <div class="bg-cyan-950/65 border border-cyan-500/40 rounded-2xl p-3 space-y-1">
+            <div class="flex justify-between text-xs font-black text-cyan-200">
+              <span>📦 Carga: ${state.cargoKg} / ${state.maxCargoKg} kg</span>
+              <span>${city.portExport ? '✅ Puerto Habilitado' : '⚠️ Ve a Puerto Caribe'}</span>
+            </div>
+            <p class="text-[11px] text-slate-300">Despacha contenedores desde los puertos de <b>Santa Marta, Cartagena o Barranquilla</b>.</p>
+          </div>
+          ${routes.map(r => {
+            const effectiveRisk = state.activeBuffs.portShield ? 0 : r.risk;
+            const estPay = Math.max(r.minKg, state.cargoKg) * r.perKg;
+            return `
+              <div class="p-3 rounded-2xl bg-slate-800/85 border border-slate-700 flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-black text-white">${r.name}</div>
+                  <div class="text-[10px] text-slate-400">Mín: ${r.minKg}kg · Riesgo incautación: <span class="text-amber-300">${effectiveRisk}%</span></div>
+                  <div class="text-[11px] font-bold text-emerald-400">Retorno est.: ${fmtCOP(estPay)}</div>
+                </div>
+                <button onclick="exportToEurope(${r.minKg}, ${r.perKg}, ${effectiveRisk})" class="px-3 py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs shrink-0 active:scale-95">
+                  Enviar 🚢
+                </button>
+              </div>
+            `;
+          }).join('')}
+        `;
+      }
+
+      else if (tab === 'facciones') {
+        box.innerHTML = `
+          <div class="bg-amber-950/50 border border-amber-500/40 rounded-2xl p-3 text-[11px] text-slate-200">
+            Las estructuras armadas cobran extorsión ("vacunas") sobre tus negocios abiertos. Puedes pagar, negociar tregua o defenderte a tiros.
+          </div>
+          ${Object.values(state.factions).map(f => `
+            <div class="p-3 rounded-2xl bg-slate-800/85 border border-slate-700 space-y-2">
+              <div class="flex justify-between items-center">
+                <span class="text-xs font-black text-white">${f.icon} ${f.name}</span>
+                <span class="text-[11px] font-black ${f.rep >= 50 ? 'text-emerald-400' : 'text-rose-400'}">Respeto: ${f.rep}%</span>
+              </div>
+              <p class="text-[11px] text-slate-300">${f.desc}</p>
+              ${f.extortionDue > 0
+                ? `<div class="p-2 rounded-xl bg-rose-950/85 border border-rose-500/60 flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-black text-rose-200">⚠️ Vacuna: ${fmtCOP(f.extortionDue)}</span>
+                    <div class="flex gap-1.5 shrink-0">
+                      <button onclick="resolveExtortion('${f.id}', true)" class="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-black text-[10px]">Pagar</button>
+                      <button onclick="resolveExtortion('${f.id}', false)" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-black text-[10px]">Defender</button>
+                    </div>
+                  </div>`
+                : `<button onclick="negotiateTruce('${f.id}')" class="w-full py-2 rounded-xl bg-slate-900 border border-slate-600 text-xs font-black text-amber-300 active:scale-95">
+                    🤝 Negociar Tregua ($750,000 COP → +20% Respeto)
+                  </button>`
+              }
+            </div>
+          `).join('')}
+        `;
+      }
+
+      else if (tab === 'poder') {
+        const city = CITIES[state.currentCity];
+        box.innerHTML = `
+          <div class="bg-cyan-950/65 border border-cyan-500/50 rounded-2xl p-3 space-y-1">
+            <div class="text-xs font-black text-cyan-300">🏛️ ${city.mayor} & Fiscalía General</div>
+            <p class="text-[11px] text-slate-300">
+              Las Alcaldías y la Fiscalía son <b>incorruptibles</b>. Si acumulas dinero sucio sin respaldo legal, ejecutan extinción de dominio.
+            </p>
+          </div>
+          <div class="text-[11px] font-black uppercase text-amber-400 pt-1">💼 Funcionarios Corruptos (Con Riesgo de Delación)</div>
+          ${state.corruptOfficials.map(o => `
+            <div class="p-3 rounded-2xl bg-slate-800/85 border border-slate-700 space-y-1.5">
+              <div class="flex justify-between items-center">
+                <span class="text-xs font-black text-white">${o.icon} ${o.name} (${o.role})</span>
+                <span class="text-[10px] font-bold text-rose-300">Riesgo delación: ${o.risk}%</span>
+              </div>
+              <p class="text-[11px] text-slate-300">${o.desc}</p>
+              <button onclick="bribeOfficial('${o.id}')" class="w-full py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs active:scale-95">
+                💵 Sobornar (${fmtCOP(o.cost)})
+              </button>
+            </div>
+          `).join('')}
+        `;
+      }
+
+      else if (tab === 'viajes') {
+        box.innerHTML = `
+          <div class="text-[11px] font-black uppercase text-amber-300">🎯 Misiones Activas</div>
+          ${state.missions.map(m => `
+            <div class="p-2.5 rounded-2xl border ${m.done ? 'bg-emerald-950/50 border-emerald-500/40' : 'bg-slate-800/85 border-slate-700'}">
+              <div class="flex justify-between items-center">
+                <span class="text-xs font-black ${m.done ? 'text-emerald-300 line-through' : 'text-white'}">${m.done ? '✅' : '🎯'} ${m.title}</span>
+                <span class="text-[10px] font-black text-amber-300">${m.stars}</span>
+              </div>
+              <p class="text-[10px] text-slate-300 mt-0.5">${m.desc}</p>
+            </div>
+          `).join('')}
+
+          <div class="text-[11px] font-black uppercase text-pink-300 pt-2">🗺️ Viajar por las 10 Regiones de Colombia</div>
+          ${Object.values(CITIES).map(c => {
+            const isHere = c.id === state.currentCity;
+            return `
+              <div class="p-2.5 rounded-2xl bg-slate-800/85 border ${isHere ? 'border-amber-400' : 'border-slate-700'} flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-black text-white">${c.name} <span class="text-[10px] text-slate-400">(${c.region})</span></div>
+                  <div class="text-[10px] text-cyan-300 font-bold">${c.landmark}</div>
+                </div>
+                ${isHere
+                  ? `<span class="px-2.5 py-1 rounded-xl bg-amber-500/20 text-amber-300 text-[10px] font-black shrink-0">Aquí</span>`
+                  : `<button onclick="travelToCity('${c.id}')" class="px-3 py-1.5 rounded-xl bg-pink-600 text-white font-black text-[10px] shrink-0 active:scale-95">Viajar ($150k)</button>`
+                }
+              </div>
+            `;
+          }).join('')}
+        `;
+      }
+    }
+
+    function buyBusiness(id) {
+      const b = state.businesses.find(x => x.id === id);
+      if (!b || b.owned) return;
+      if (state.cleanMoney < b.cost) return showToast(`Necesitas ${fmtCOP(b.cost)} en Banco (Dinero Limpio).`, 'info');
+      state.cleanMoney -= b.cost;
+      b.owned = true;
+      state.legalProfile = Math.min(100, state.legalProfile + 10);
+      sfx('coin');
+      showToast(`🏢 ¡Adquiriste ${b.name}! Lava dinero cada 4s.`, 'success');
+      completeMission('m3');
+      saveState();
+      renderPhoneTab('banco');
+      updateHUD();
+    }
+
+    function exportToEurope(minKg, perKg, risk) {
+      const city = CITIES[state.currentCity];
+      if (!city.portExport) return showToast('Viaja primero a Santa Marta, Cartagena o Barranquilla.', 'info');
+      if (state.cargoKg < minKg) return showToast(`Necesitas al menos ${minKg} kg en carga.`, 'info');
+      const shipped = state.cargoKg;
+      state.cargoKg = 0;
+      state.activeBuffs.portShield = false;
+
+      if (Math.random() * 100 < risk) {
+        sfx('siren');
+        addWanted(3);
+        showToast('🚨 ¡La Policía Portuaria incautó el envío en el muelle!', 'police');
+      } else {
+        const gain = shipped * perKg;
+        state.dirtyMoney += gain;
+        state.streetRespect = Math.min(100, state.streetRespect + 12);
+        sfx('coin');
+        showToast(`🚢 ¡Contenedor llegó a Europa! Ganaste ${fmtCOP(gain)} sucios.`, 'success');
+        completeMission('m5');
+      }
+      saveState();
+      renderPhoneTab('europa');
+      updateHUD();
+    }
+
+    function tradeStock(action, qty) {
+      if (action === 'buy') {
+        const maxQ = Math.floor(state.cleanMoney / state.stockPrice);
+        const amount = qty === 'max' ? maxQ : Math.min(1, maxQ);
+        if (amount <= 0) return showToast('Saldo limpio insuficiente en Banco.', 'info');
+        state.cleanMoney -= Math.round(amount * state.stockPrice);
+        state.ownedShares += amount;
+        sfx('coin');
+      } else {
+        if (state.ownedShares <= 0) return;
+        const amount = qty === 'all' ? state.ownedShares : 1;
+        state.ownedShares -= amount;
+        state.cleanMoney += Math.round(amount * state.stockPrice);
+        sfx('coin');
+      }
+      renderPhoneTab('inversiones');
+      updateHUD();
+    }
+
+    function drawStockChart() {
+      const sc = document.getElementById('stockCanvas');
+      if (!sc) return;
+      const sctx = sc.getContext('2d');
+      sc.width = sc.clientWidth || 300;
+      sc.height = sc.clientHeight || 96;
+      sctx.clearRect(0, 0, sc.width, sc.height);
+      const min = Math.min(...state.stockHistory) * 0.94;
+      const max = Math.max(...state.stockHistory) * 1.06;
+      const range = Math.max(1, max - min);
+      sctx.strokeStyle = '#34d399';
+      sctx.lineWidth = 3;
+      sctx.beginPath();
+      state.stockHistory.forEach((v, i) => {
+        const x = (i / (state.stockHistory.length - 1)) * (sc.width - 20) + 10;
+        const y = sc.height - 8 - ((v - min) / range) * (sc.height - 16);
+        if (i === 0) sctx.moveTo(x, y);
+        else sctx.lineTo(x, y);
+      });
+      sctx.stroke();
+    }
+
+    function resolveExtortion(fId, pay) {
+      const f = state.factions[fId];
+      if (!f || f.extortionDue <= 0) return;
+      if (pay) {
+        if (!spendAnyMoney(f.extortionDue)) return showToast('Dinero insuficiente para pagar la vacuna.', 'info');
+        f.extortionDue = 0;
+        f.rep = Math.min(100, f.rep + 10);
+        sfx('coin');
+        showToast(`Pagaste la vacuna a ${f.name}.`, 'info');
+      } else {
+        f.extortionDue = 0;
+        f.rep = Math.max(0, f.rep - 20);
+        for (let i = 0; i < 2; i++) {
+          const ex = player.x + (i === 0 ? -15 : 15);
+          const ez = player.z + 12;
+          const mesh = createHumanoidMesh(0xdc2626, 0x0f172a, 'cap', 1.05);
+          mesh.position.set(ex, 0, ez);
+          scene.add(mesh);
+          collectors.push({ x: ex, z: ez, hp: 65, shootCd: 1.4, mesh });
+        }
+        showToast(`⚔️ ¡Defendiste tu local! ${f.name} envió cobradores armados.`, 'police');
+      }
+      renderPhoneTab('facciones');
+      updateHUD();
+    }
+
+    function negotiateTruce(fId) {
+      const f = state.factions[fId];
+      if (!f) return;
+      if (!spendAnyMoney(750000)) return showToast('Necesitas $750,000 COP.', 'info');
+      f.rep = Math.min(100, f.rep + 20);
+      sfx('coin');
+      showToast(`🤝 Tregua pactada con ${f.name}. Respeto: ${f.rep}%`, 'success');
+      renderPhoneTab('facciones');
+      updateHUD();
+    }
+
+    function bribeOfficial(oId) {
+      const o = state.corruptOfficials.find(x => x.id === oId);
+      if (!o) return;
+      if (!spendAnyMoney(o.cost)) return showToast(`Necesitas ${fmtCOP(o.cost)}.`, 'info');
+
+      if (Math.random() * 100 < o.risk) {
+        state.legalProfile = Math.max(0, state.legalProfile - 22);
+        addWanted(2);
+        showToast(`🚨 ¡DELACIÓN! La Fiscalía interceptó el soborno a ${o.name}. (-22% Legal)`, 'police');
+      } else {
+        sfx('coin');
+        if (o.buff === 'clearStars') {
+          state.wantedLevel = Math.max(0, state.wantedLevel - 3);
+          if (state.wantedLevel === 0) {
+            cops.forEach(c => scene.remove(c.mesh));
+            cops.length = 0;
+          }
+          showToast('🚓 El Oficial de Retén borró tus órdenes de captura.', 'success');
+        } else if (o.buff === 'auditShield') {
+          state.legalProfile = Math.min(100, state.legalProfile + 18);
+          showToast('📊 El Auditor maquilló tus balances (+18% Perfil Legal).', 'success');
+        } else if (o.buff === 'portShield') {
+          state.activeBuffs.portShield = true;
+          showToast('🚢 El Inspector Portuario liberó el próximo envío a Europa.', 'success');
+        } else if (o.buff === 'blockExpropriation') {
+          state.activeBuffs.blockExpropriation = true;
+          showToast('⚖️ El Juez Local frenó la extinción de dominio.', 'success');
+        }
+      }
+      renderPhoneTab('poder');
+      updateHUD();
+    }
+
+    function travelToCity(cityId) {
+      if (cityId === state.currentCity) return;
+      if (!spendAnyMoney(150000)) return showToast('Necesitas $150,000 COP para viajar.', 'info');
+      state.currentCity = cityId;
+      player.inVehicle = null;
+      player.mesh.visible = true;
+      player.x = 0;
+      player.z = 2;
+      cops.forEach(c => scene.remove(c.mesh));
+      cops.length = 0;
+      collectors.forEach(c => scene.remove(c.mesh));
+      collectors.length = 0;
+      rebuildCity3D();
+      closePhone();
+      sfx('coin');
+      saveState();
+      updateHUD();
+      showToast(`🗺️ Llegaste a ${CITIES[cityId].name} · ${CITIES[cityId].landmark}`, 'success');
+    }
+
+    function resetFullGame() {
+      localStorage.removeItem(SAVE_KEY);
+      location.reload();
+    }
+
+    // =========================================================================
+    // 9. CICLO ECONÓMICO, LAVADO Y AUDITORÍAS PERIÓDICAS
+    // =========================================================================
+    setInterval(() => {
+      if (!gameStarted) return;
+      let cleanGain = 0;
+      let washedTotal = 0;
+      state.businesses.forEach(b => {
+        if (b.owned) {
+          cleanGain += b.cleanIncome;
+          if (state.dirtyMoney > 0) {
+            const w = Math.min(state.dirtyMoney, b.launderRate);
+            state.dirtyMoney -= w;
+            washedTotal += w;
+          }
+        }
+      });
+
+      if (cleanGain > 0 || washedTotal > 0) {
+        state.cleanMoney += cleanGain + washedTotal;
+        const badge = document.getElementById('hudLaunderBadge');
+        badge.classList.remove('hidden');
+        badge.innerText = `🧺 +$${Math.round((cleanGain + washedTotal)/1000)}k/4s`;
+        if (washedTotal > 0) state.legalProfile = Math.max(0, state.legalProfile - 1.1);
+      }
+
+      if (Math.random() < 0.3) {
+        state.stockBias = (Math.random() - 0.48) * 0.9;
+        state.marketNews = STREET_RUMORS[Math.floor(Math.random() * STREET_RUMORS.length)];
+      }
+      state.stockPrice = Math.max(25000, Math.min(480000, state.stockPrice + (Math.random() - 0.5 + state.stockBias * 0.5) * 8000));
+      state.stockHistory.push(state.stockPrice);
+      if (state.stockHistory.length > 16) state.stockHistory.shift();
+
+      const ownedCount = state.businesses.filter(b => b.owned).length;
+      if (ownedCount > 0 && Math.random() < 0.16) {
+        const facKey = CITIES[state.currentCity].faction;
+        const fac = state.factions[facKey];
+        if (fac && fac.extortionDue === 0 && fac.rep < 80) {
+          fac.extortionDue = 450000 * ownedCount;
+          document.getElementById('phoneAlertDot').classList.remove('hidden');
+          showToast(`📲 ¡Extorsión de ${fac.name}! Exigen vacuna de ${fmtCOP(fac.extortionDue)}.`, 'crime');
+        }
+      }
+
+      if (state.legalProfile < 26 && state.dirtyMoney > 2400000 && Math.random() < 0.2) {
+        if (state.activeBuffs.blockExpropriation) {
+          state.activeBuffs.blockExpropriation = false;
+          showToast('⚖️ Tu Juez Local frenó la extinción de dominio.', 'info');
+        } else {
+          const seized = Math.round(state.dirtyMoney * 0.45);
+          state.dirtyMoney -= seized;
+          showToast(`🏛️ ¡Extinción de dominio de ${CITIES[state.currentCity].mayor}! Incautaron ${fmtCOP(seized)}.`, 'police');
+        }
+      }
+
+      saveState();
+      updateHUD();
+    }, 4000);
+
+    // =========================================================================
+    // 10. BOTONES CONTEXTUALES INTELIGENTES Y HUD
+    // =========================================================================
+    let lastSig = '';
+
+    function updateContextualUI() {
+      const btns = [];
+
+      if (player.inVehicle) {
+        btns.push({ id: 'exit_v', text: '🚪 Bajar Vehículo', cls: 'bg-slate-900 text-white border-cyan-400', fn: 'toggleVehicle()' });
+      } else {
+        for (const v of vehicles) {
+          if (Math.hypot(player.x - v.x, player.z - v.z) < 4.5) {
+            btns.push({ id: 'ent_' + v.id, text: `${v.icon} Subir (${v.name})`, cls: 'bg-cyan-400 text-slate-950 border-white', fn: `toggleVehicle('${v.id}')` });
+            break;
+          }
+        }
+      }
+
+      if (!player.inVehicle) {
+        for (const d of dogs) {
+          if (Math.hypot(player.x - d.x, player.z - d.z) < 4.5 && d.cd <= 0) {
+            btns.push({ id: 'pet_' + d.id, text: `🐾 Acariciar a ${d.name}`, cls: 'bg-teal-400 text-slate-950 border-white', fn: `petDog('${d.id}')` });
+            break;
+          }
+        }
+        for (const v of streetVendors) {
+          if (Math.hypot(player.x - v.x, player.z - v.z) < 4.5) {
+            btns.push({ id: 'vnd_' + v.id, text: `${v.icon} ${v.role === 'tinto' ? 'Tinto ($2,500)' : 'Almuerzo ($12k)'}`, cls: 'bg-amber-400 text-slate-950 border-white', fn: `interactVendor('${v.id}')` });
+            break;
+          }
+        }
+        for (const h of homelessNpcs) {
+          if (Math.hypot(player.x - h.x, player.z - h.z) < 4.5 && h.helpedCd <= 0) {
+            btns.push({ id: 'hlp_' + h.id, text: `🤝 Dar Moneda ($10k)`, cls: 'bg-pink-600 text-white border-pink-200', fn: `helpHomeless('${h.id}')` });
+            break;
+          }
+        }
+        for (const dl of dealers) {
+          if (Math.hypot(player.x - dl.x, player.z - dl.z) < 4.8) {
+            btns.push({ id: 'dlr', text: `🌿 Plaza / Jíbaro`, cls: 'bg-purple-600 text-white border-purple-300', fn: `openDealerModal()` });
+            break;
+          }
+        }
+        for (const c of civilians) {
+          if (Math.hypot(player.x - c.x, player.z - c.z) < 4.2 && c.fleeTimer <= 0) {
+            btns.push({ id: 'tlk_' + c.id, text: `💬 Hablar`, cls: 'bg-slate-900 text-white border-slate-500', fn: `talkCivilian()` });
+            if (c.robCd <= 0) {
+              btns.push({ id: 'rob_' + c.id, text: `🥷 Robar ($${Math.round(c.cash/1000)}k)`, cls: 'bg-amber-500 text-slate-950 border-amber-200', fn: `robCivilian('${c.id}')` });
+            }
+            break;
+          }
+        }
+      }
+
+      for (const b of BUILDINGS_3D) {
+        if (Math.hypot(player.x - b.x, player.z - b.z) < 10.5) {
+          if (b.type === 'bank') {
+            btns.push({ id: 'b_bank', text: '🏦 Atracar Banco', cls: 'bg-rose-600 text-white border-amber-300', fn: 'startBankRobbery()' });
+          } else if (b.type === 'cityhall') {
+            btns.push({ id: 'b_hall', text: '🏛️ Alcaldía / Fiscalía', cls: 'bg-cyan-500 text-slate-950 border-white', fn: 'visitCityHall()' });
+          } else if (b.type === 'pharmacy') {
+            btns.push({ id: 'b_phar', text: '💊 Droguería & Blindaje', cls: 'bg-emerald-400 text-slate-950 border-white', fn: 'openPharmacyModal()' });
+          } else if (b.type === 'armory') {
+            btns.push({ id: 'b_arm', text: '🔫 Armería Clandestina', cls: 'bg-rose-700 text-white border-rose-300', fn: 'openArmoryModal()' });
+          } else if (b.type === 'terminal') {
+            btns.push({ id: 'b_term', text: '🗺️ Viajar por Colombia', cls: 'bg-pink-600 text-white border-white', fn: "openPhoneTab('viajes')" });
+          }
+        }
+      }
+
+      const sig = btns.map(x => x.id).join('|');
+      if (sig !== lastSig) {
+        lastSig = sig;
+        document.getElementById('contextButtons').innerHTML = btns.map(b => `
+          <button onclick="${b.fn}" class="px-3.5 py-2.5 rounded-2xl border-2 font-black text-xs shadow-2xl active:scale-90 transition ${b.cls}">
+            ${b.text}
+          </button>
+        `).join('');
+      }
+    }
+
+    function updateHUD() {
+      const city = CITIES[state.currentCity];
+      document.getElementById('hudCityLabel').innerText = `📍 ${city.name}`;
+      document.getElementById('hudWeaponBadge').innerText = `${state.weapon.icon} ${state.weapon.name}`;
+      document.getElementById('attackIcon').innerText = state.weapon.icon;
+
+      const cargoBadge = document.getElementById('hudCargoBadge');
+      if (state.cargoKg > 0) {
+        cargoBadge.classList.remove('hidden');
+        cargoBadge.innerText = `📦 ${state.cargoKg} kg`;
+      } else {
+        cargoBadge.classList.add('hidden');
+      }
+
+      document.getElementById('hudCleanMoney').innerText = fmtCOP(state.cleanMoney);
+      document.getElementById('hudDirtyMoney').innerText = fmtCOP(state.dirtyMoney);
+
+      document.getElementById('hudHealthVal').innerText = Math.round(state.health);
+      document.getElementById('hudHealthBar').style.width = `${(state.health / state.maxHealth) * 100}%`;
+
+      document.getElementById('hudArmorVal').innerText = Math.round(state.armor);
+      document.getElementById('hudArmorBar').style.width = `${state.armor}%`;
+
+      document.getElementById('hudStreetVal').innerText = `${Math.round(state.streetRespect)}%`;
+      document.getElementById('hudStreetBar').style.width = `${state.streetRespect}%`;
+
+      document.getElementById('hudLegalVal').innerText = `${Math.round(state.legalProfile)}%`;
+      document.getElementById('hudLegalBar').style.width = `${state.legalProfile}%`;
+
+      const totalMins = Math.floor(state.timeMinutes) % 1440;
+      const hh = Math.floor(totalMins / 60);
+      const mm = totalMins % 60;
+      const clockStr = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+      document.getElementById('hudClock').innerText = clockStr;
+      document.getElementById('phoneTimeText').innerText = clockStr;
+
+      let periodLabel = 'Día';
+      if (state.isRaining) periodLabel = 'Lluvia';
+      else if (hh >= 17 && hh < 20) periodLabel = 'Atardecer';
+      else if (hh >= 20 || hh < 6) periodLabel = 'Noche Neón';
+      document.getElementById('hudWeather').innerText = periodLabel;
+
+      const stars = document.querySelectorAll('#wantedStars .star');
+      stars.forEach((s, idx) => {
+        s.className = idx < state.wantedLevel ? 'star text-xs sm:text-sm text-amber-400' : 'star text-xs sm:text-sm text-slate-600';
+      });
+
+      const frame = document.getElementById('wantedFrame');
+      if (state.wantedLevel > 0) frame.classList.remove('hidden');
+      else frame.classList.add('hidden');
+
+      const nextM = state.missions.find(m => !m.done);
+      document.getElementById('hudMissionTitle').innerText = nextM ? nextM.title : '¡Imperio Consolidado!';
+      document.getElementById('hudMissionStars').innerText = nextM ? nextM.stars : '★★★';
+    }
+
+    // =========================================================================
+    // 11. LOOP 3D, CIELO DINÁMICO 24H, RADAR CIRCULAR ROTATORIO Y FÍSICA
+    // =========================================================================
+    const radarCanvas = document.getElementById('radarCanvas');
+    const radarCtx = radarCanvas.getContext('2d');
+
+    function collides3D(nx, nz, r) {
+      if (nx < -56 || nx > 56 || nz < -56 || nz > 56) return true;
+      for (const b of BUILDINGS_3D) {
+        if (b.type === 'park') continue;
+        if (Math.abs(nx - b.x) < b.w / 2 + r && Math.abs(nz - b.z) < b.d / 2 + r) return true;
+      }
+      return false;
+    }
+
+    function updateSkyAndWeather(dt) {
+      state.timeMinutes = (state.timeMinutes + dt * 4) % 1440;
+      const hour = state.timeMinutes / 60;
+
+      let skyHex = 0x2e1065;
+      let sunInt = 1.1;
+      let ambInt = 0.65;
+      let lightBoost = 1.0;
+
+      if (hour >= 6 && hour < 16.5) {
+        skyHex = state.isRaining ? 0x334155 : 0x0284c7;
+        sunInt = state.isRaining ? 0.65 : 1.25;
+        ambInt = 0.7;
+        lightBoost = 0.3;
+      } else if (hour >= 16.5 && hour < 19.8) {
+        skyHex = 0x701a75;
+        sunInt = 1.05;
+        ambInt = 0.62;
+        lightBoost = 1.3;
+      } else {
+        skyHex = 0x090318;
+        sunInt = 0.25;
+        ambInt = 0.38;
+        lightBoost = 1.9;
+      }
+
+      scene.background.setHex(skyHex);
+      scene.fog.color.setHex(skyHex);
+      sunLight.intensity = sunInt;
+      ambientLight.intensity = ambInt;
+      streetLights.forEach(l => l.intensity = lightBoost);
+
+      if (rainSystem.visible) {
+        const pos = rainSystem.geometry.attributes.position.array;
+        for (let i = 0; i < rainCount; i++) {
+          pos[i * 3 + 1] -= 30 * dt;
+          if (pos[i * 3 + 1] < 0) pos[i * 3 + 1] = 32;
+        }
+        rainSystem.geometry.attributes.position.needsUpdate = true;
+        rainSystem.position.set(player.x, 0, player.z);
+      }
+    }
+
+    function takePlayerDamage(amount) {
+      if (state.armor > 0) {
+        const absorbed = Math.min(state.armor, amount);
+        state.armor -= absorbed;
+        amount -= absorbed;
+      }
+      state.health = Math.max(0, state.health - amount);
+      if (state.health <= 0) {
+        state.health = state.maxHealth;
+        const lost = state.dirtyMoney;
+        state.dirtyMoney = 0;
+        state.cargoKg = 0;
+        state.wantedLevel = 0;
+        cops.forEach(c => scene.remove(c.mesh));
+        cops.length = 0;
+        collectors.forEach(c => scene.remove(c.mesh));
+        collectors.length = 0;
+        player.inVehicle = null;
+        player.mesh.visible = true;
+        player.x = 0;
+        player.z = 2;
+        showToast(`🏥 Saliste del hospital. Perdiste ${fmtCOP(lost)} sucios.`, 'police');
+      }
+    }
+
+    function drawCircularRadar() {
+      const w = radarCanvas.width;
+      const h = radarCanvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const r = cx - 2;
+
+      radarCtx.clearRect(0, 0, w, h);
+      radarCtx.save();
+      radarCtx.beginPath();
+      radarCtx.arc(cx, cy, r, 0, Math.PI * 2);
+      radarCtx.clip();
+
+      radarCtx.fillStyle = '#070b19';
+      radarCtx.fillRect(0, 0, w, h);
+
+      radarCtx.translate(cx, cy);
+      radarCtx.rotate(-camYaw);
+
+      const scale = 0.85;
+
+      radarCtx.strokeStyle = '#1e293b';
+      radarCtx.lineWidth = 5;
+      [-12, 12].forEach(roadPos => {
+        radarCtx.beginPath();
+        radarCtx.moveTo((roadPos - player.x) * scale, -60);
+        radarCtx.lineTo((roadPos - player.x) * scale, 60);
+        radarCtx.stroke();
+
+        radarCtx.beginPath();
+        radarCtx.moveTo(-60, (roadPos - player.z) * scale);
+        radarCtx.lineTo(60, (roadPos - player.z) * scale);
+        radarCtx.stroke();
+      });
+
+      BUILDINGS_3D.forEach(b => {
+        const rx = (b.x - player.x) * scale;
+        const rz = (b.z - player.z) * scale;
+        radarCtx.fillStyle = '#' + b.neon.toString(16).padStart(6, '0');
+        radarCtx.fillRect(rx - 4, rz - 4, 8, 8);
+      });
+
+      dogs.forEach(d => {
+        radarCtx.fillStyle = '#2dd4bf';
+        radarCtx.beginPath();
+        radarCtx.arc((d.x - player.x) * scale, (d.z - player.z) * scale, 2.5, 0, Math.PI * 2);
+        radarCtx.fill();
+      });
+      streetVendors.forEach(v => {
+        radarCtx.fillStyle = '#fb923c';
+        radarCtx.beginPath();
+        radarCtx.arc((v.x - player.x) * scale, (v.z - player.z) * scale, 2.5, 0, Math.PI * 2);
+        radarCtx.fill();
+      });
+
+      vehicles.forEach(v => {
+        radarCtx.fillStyle = '#38bdf8';
+        radarCtx.fillRect((v.x - player.x) * scale - 2.5, (v.z - player.z) * scale - 2.5, 5, 5);
+      });
+
+      cops.forEach(c => {
+        radarCtx.fillStyle = Math.floor(performance.now() / 200) % 2 === 0 ? '#f43f5e' : '#38bdf8';
+        radarCtx.beginPath();
+        radarCtx.arc((c.x - player.x) * scale, (c.z - player.z) * scale, 3.2, 0, Math.PI * 2);
+        radarCtx.fill();
+      });
+
+      radarCtx.restore();
+
+      radarCtx.fillStyle = '#fde047';
+      radarCtx.beginPath();
+      radarCtx.moveTo(cx, cy - 5);
+      radarCtx.lineTo(cx + 4, cy + 4);
+      radarCtx.lineTo(cx - 4, cy + 4);
+      radarCtx.closePath();
+      radarCtx.fill();
+    }
+
+    function update(dt) {
+      if (!gameStarted) return;
+
+      updateSkyAndWeather(dt);
+
+      if (state.bankCooldown > 0) state.bankCooldown = Math.max(0, state.bankCooldown - dt);
+      if (player.attackCd > 0) player.attackCd = Math.max(0, player.attackCd - dt);
+
+      let rawX = joyVec.x;
+      let rawZ = joyVec.y;
+      if (keys['w'] || keys['arrowup']) rawZ -= 1;
+      if (keys['s'] || keys['arrowdown']) rawZ += 1;
+      if (keys['a'] || keys['arrowleft']) rawX -= 1;
+      if (keys['d'] || keys['arrowright']) rawX += 1;
+
+      const mag = Math.hypot(rawX, rawZ);
+      if (mag > 1) { rawX /= mag; rawZ /= mag; }
+
+      const mx = rawX * Math.cos(camYaw) + rawZ * Math.sin(camYaw);
+      const mz = -rawX * Math.sin(camYaw) + rawZ * Math.cos(camYaw);
+
+      if (player.inVehicle) {
+        const v = player.inVehicle;
+        const spd = player.isSprinting ? v.maxSpeed * 1.25 : v.maxSpeed;
+        const nx = v.x + mx * spd * dt;
+        const nz = v.z + mz * spd * dt;
+        if (!collides3D(nx, v.z, 1.3)) v.x = nx;
+        if (!collides3D(v.x, nz, 1.3)) v.z = nz;
+        if (mag > 0.1) v.angle = Math.atan2(mx, mz);
+        v.mesh.position.set(v.x, 0, v.z);
+        v.mesh.rotation.y = v.angle;
+        player.x = v.x;
+        player.z = v.z;
+        player.angle = Math.atan2(mz, mx);
+      } else {
+        const spd = player.isSprinting ? player.sprintSpeed : player.speed;
+        const nx = player.x + mx * spd * dt;
+        const nz = player.z + mz * spd * dt;
+        if (!collides3D(nx, player.z, player.radius)) player.x = nx;
+        if (!collides3D(player.x, nz, player.radius)) player.z = nz;
+        if (mag > 0.1) {
+          player.angle = Math.atan2(mz, mx);
+          player.mesh.rotation.y = Math.atan2(mx, mz);
+          player.walkPhase += dt * (player.isSprinting ? 14 : 9);
+        }
+        player.mesh.position.set(player.x, Math.abs(Math.sin(player.walkPhase)) * 0.16, player.z);
+      }
+
+      dogs.forEach(d => {
+        if (d.cd > 0) d.cd -= dt;
+        if (d.jumpAnim > 0) d.jumpAnim = Math.max(0, d.jumpAnim - dt * 2.5);
+        d.timer -= dt;
+        if (d.timer <= 0) {
+          d.timer = 2 + Math.random() * 3;
+          const a = Math.random() * Math.PI * 2;
+          d.vx = Math.cos(a) * 1.8;
+          d.vz = Math.sin(a) * 1.8;
+        }
+        const nx = d.x + d.vx * dt;
+        const nz = d.z + d.vz * dt;
+        if (!collides3D(nx, nz, 0.7)) {
+          d.x = nx; d.z = nz;
+        } else {
+          d.vx *= -1; d.vz *= -1;
+        }
+        d.mesh.position.set(d.x, Math.sin(d.jumpAnim * Math.PI) * 0.85, d.z);
+        d.mesh.rotation.y = Math.atan2(d.vx, d.vz);
+      });
+
+      homelessNpcs.forEach(h => { if (h.helpedCd > 0) h.helpedCd -= dt; });
+
+      civilians.forEach(c => {
+        if (c.robCd > 0) c.robCd -= dt;
+        if (c.fleeTimer > 0) c.fleeTimer -= dt;
+        else {
+          c.timer -= dt;
+          if (c.timer <= 0) {
+            c.timer = 2 + Math.random() * 4;
+            const a = Math.random() * Math.PI * 2;
+            c.vx = Math.cos(a) * 3.2;
+            c.vz = Math.sin(a) * 3.2;
+          }
+        }
+        const nx = c.x + c.vx * dt;
+        const nz = c.z + c.vz * dt;
+        if (!collides3D(nx, nz, 0.8)) {
+          c.x = nx; c.z = nz;
+          c.mesh.position.set(c.x, 0, c.z);
+          c.mesh.rotation.y = Math.atan2(c.vx, c.vz);
+        } else {
+          c.vx *= -1; c.vz *= -1;
+        }
+      });
+
+      collectors.forEach(ec => {
+        if (ec.shootCd > 0) ec.shootCd -= dt;
+        const dist = Math.hypot(player.x - ec.x, player.z - ec.z);
+        const a = Math.atan2(player.z - ec.z, player.x - ec.x);
+        if (dist > 8) {
+          const nx = ec.x + Math.cos(a) * 8.5 * dt;
+          const nz = ec.z + Math.sin(a) * 8.5 * dt;
+          if (!collides3D(nx, nz, 0.9)) { ec.x = nx; ec.z = nz; }
+        }
+        ec.mesh.position.set(ec.x, 0, ec.z);
+        ec.mesh.rotation.y = Math.atan2(Math.cos(a), Math.sin(a));
+
+        if (dist < 22 && ec.shootCd <= 0) {
+          ec.shootCd = 1.5;
+          const bMesh = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+          bMesh.position.set(ec.x, 1.4, ec.z);
+          scene.add(bMesh);
+          bullets.push({ x: ec.x, z: ec.z, vx: Math.cos(a) * 30, vz: Math.sin(a) * 30, dmg: 9, fromPlayer: false, life: 0.9, mesh: bMesh });
+        }
+      });
+
+      if (state.wantedLevel > 0) {
+        state.wantedTimer -= dt;
+        if (state.wantedTimer <= 0) {
+          state.wantedLevel = Math.max(0, state.wantedLevel - 1);
+          state.wantedTimer = 12;
+          if (state.wantedLevel === 0) {
+            cops.forEach(c => scene.remove(c.mesh));
+            cops.length = 0;
+            showToast('🚓 Escapaste de la policía.', 'success');
+          }
+        }
+        cops.forEach(cop => {
+          if (cop.shootCd > 0) cop.shootCd -= dt;
+          const dist = Math.hypot(player.x - cop.x, player.z - cop.z);
+          const a = Math.atan2(player.z - cop.z, player.x - cop.x);
+          const nx = cop.x + Math.cos(a) * cop.speed * dt;
+          const nz = cop.z + Math.sin(a) * cop.speed * dt;
+          if (!collides3D(nx, cop.z, 1.1)) cop.x = nx;
+          if (!collides3D(cop.x, nz, 1.1)) cop.z = nz;
+          cop.mesh.position.set(cop.x, 0, cop.z);
+          cop.mesh.rotation.y = Math.atan2(Math.cos(a), Math.sin(a));
+
+          if (state.wantedLevel >= 3 && dist < 21 && cop.shootCd <= 0) {
+            cop.shootCd = 1.6;
+            const bMesh = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+            bMesh.position.set(cop.x, 1.4, cop.z);
+            scene.add(bMesh);
+            bullets.push({ x: cop.x, z: cop.z, vx: Math.cos(a) * 32, vz: Math.sin(a) * 32, dmg: 10, fromPlayer: false, life: 0.9, mesh: bMesh });
+          }
+
+          if (dist < 2.3) {
+            const lost = state.dirtyMoney;
+            const bail = Math.min(state.cleanMoney, 300000 * state.wantedLevel);
+            state.dirtyMoney = 0;
+            state.cargoKg = 0;
+            state.cleanMoney -= bail;
+            state.wantedLevel = 0;
+            cops.forEach(c => scene.remove(c.mesh));
+            cops.length = 0;
+            player.inVehicle = null;
+            player.mesh.visible = true;
+            player.x = 0;
+            player.z = 2;
+            sfx('siren');
+            showToast(`🚔 ¡ARRESTADO! Perdiste ${fmtCOP(lost)} sucios y ${fmtCOP(bail)} de fianza.`, 'police');
+          }
+        });
+      }
+
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.x += b.vx * dt;
+        b.z += b.vz * dt;
+        b.life -= dt;
+        b.mesh.position.set(b.x, 1.4, b.z);
+
+        let remove = b.life <= 0 || collides3D(b.x, b.z, 0.2);
+        if (!remove) {
+          if (b.fromPlayer) {
+            damageEnemiesInRadius(b.x, b.z, 1.8, b.dmg);
+          } else if (Math.hypot(b.x - player.x, b.z - player.z) < 1.3) {
+            takePlayerDamage(b.dmg);
+            remove = true;
+          }
+        }
+        if (remove) {
+          scene.remove(b.mesh);
+          bullets.splice(i, 1);
+        }
+      }
+
+      const camDist = player.inVehicle ? 22 : 17;
+      const camHeight = player.inVehicle ? 15 : 12.5;
+      const targetCamX = player.x + Math.sin(camYaw) * camDist;
+      const targetCamZ = player.z + Math.cos(camYaw) * camDist;
+      camera.position.lerp(new THREE.Vector3(targetCamX, camHeight, targetCamZ), 0.14);
+      camera.lookAt(player.x, 1.2, player.z);
+
+      drawCircularRadar();
+      updateContextualUI();
+      updateHUD();
+    }
+
+    let lastTime = performance.now();
+    function animate(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      if (!gameStarted) {
+        const t = now * 0.00025;
+        camera.position.set(Math.sin(t) * 34, 20, Math.cos(t) * 34);
+        camera.lookAt(0, 3, -10);
+      } else {
+        update(dt);
+      }
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+
+    window.onload = function () {
+      checkSavedGame();
+      rebuildCity3D();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
